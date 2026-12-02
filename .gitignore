@@ -1,0 +1,6 @@
+work/
+target/
+*.img
+*.tar
+*.tar.md5
+__pycache__/

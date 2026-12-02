@@ -1,0 +1,89 @@
+# Aether Recovery — Samsung Galaxy S20 FE (r8q)
+#
+# r8q is the Snapdragon 865 board, and it covers both of the phone's Snapdragon
+# models: SM-G780G (4G) and SM-G781B/W/U/U1/N (5G). The 4G model sold as
+# SM-G780F/G780FD is Exynos 990 on the r8s board, which this file does not
+# describe: its kernel, its touchscreen and its decryption are different.
+#
+# Everything here was read off a real r8q recovery partition (OrangeFox
+# R12.0, BOARD_RECOVERYIMAGE_PARTITION_SIZE 82694144) and off the device tree
+# it was built from. Where a value could not be read from either, the comment
+# says so and the section is left out rather than guessed at.
+
+[device]
+codename = "r8q"
+brand = "Samsung"
+model = "Galaxy S20 FE"
+# Single slot, a dedicated recovery partition, no virtual A/B: BOARD_CONFIG
+# sets AB_OTA_UPDATER := false and the phone's fstab carries no _a/_b names.
+ab = false
+soc = { hans = "骁龙865", hant = "驍龍865", en = "Snapdragon 865" }
+# Samsung's build number, as G781BXXU4DWA2. ro.build.display.id on this phone
+# is the same string with the build type after it.
+os_version_prop = "ro.build.version.incremental"
+
+[display]
+# 1080 by 2400, the only mode the panel has; the panel is 6.5 inches across,
+# which is 405 pixels to the inch, rounded to Android's 420 bucket.
+width = 1080
+height = 2400
+density = 420
+diagonal = 6.5
+# The panel's corners are rounded; the exact radius is not published, and this
+# is the radius the pages round their leading corners to as they slide.
+corner_radius = 48
+
+[modules]
+# r8q ships a monolithic kernel: the device tree's BoardConfig says so, and
+# names no vendor_dlkm. What modules exist at all are in the vendor partition.
+sources = ["vendor"]
+# The touchscreen is Samsung's hbtp driver, which makes /dev/hbtp_input and the
+# /dev/hbtp_vm virtual mouse; it is built into the kernel, so nothing is loaded
+# here. The recovery must ignore hbtp_vm or every touch arrives twice.
+load = []
+
+[partitions]
+# The phone's own init mounts these before any of its programs start, at the
+# paths init.recovery.qcom.rc gives them.
+mounted = ["efs", "persist"]
+
+# The modem's images and the firmware the phone's drivers ask the kernel for.
+# init.recovery.qcom.rc mounts it read-only at /vendor/firmware_mnt.
+[firmware]
+partition = "apnhlos"
+
+[backup]
+# The baseband's settings and the phone's own identity. efs is where Samsung
+# keeps the IMEI and the WLAN MAC (efs/wifi/.mac.info); sec_efs is the second
+# copy the phone keeps of the same.
+efs = ["efs", "sec_efs"]
+# Folders the phone's secure world keeps in step with itself: a copy written
+# back from before a lock change would not open, and the keystore's keys are
+# wrapped against the lock that made them.
+data_skipped = ["vendor", "misc/keystore", "misc/gatekeeper"]
+
+[wipe]
+# Where the phone's own programs keep logs and crash records. The folders stay,
+# their files go with the logs.
+logs = ["/data/log", "/data/anr", "/data/tombstones", "/data/system/dropbox"]
+
+# Not described here, because nothing in the recovery partition or the device
+# tree says it:
+#
+# [stock]    Samsung publishes no stable URL for a full firmware package, and
+#            its packages are Odin tars rather than payload dumps, so
+#            `skyward-pack stock` cannot fetch one. Take recovery.img out of
+#            AP_*.tar.md5 with tools/ap_tar.py and pass it as --stock.
+#
+# [wlan]     The QCA6390 driver is built into the kernel, and its firmware,
+#            wpa_supplicant and configuration live in the vendor partition,
+#            which this port has no dump of. Filling this in means reading
+#            /vendor/etc/wifi and /vendor/firmware/wlan off the phone.
+#
+# [haptics]  Samsung's vibrator is a timed_output device with num_waves and
+#            multi_freq, not the resonance-frequency model Skyward drives, so
+#            there is no file to name here.
+#
+# [[service]] Decryption needs keymaster and gatekeeper, but Skyward reads the
+#            programs for those off the installed system's own init scripts,
+#            which is where Samsung describes them too.

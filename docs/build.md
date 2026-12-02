@@ -1,0 +1,108 @@
+# Building Aether for r8q
+
+None of this was run on the machine this repository was written on: it has no
+Rust toolchain and no Android NDK. The commands are the ones the upstream
+project documents, with the r8q paths filled in.
+
+## What you need
+
+- Rust 1.100.0 with the `aarch64-linux-android` target — what
+  `rust-toolchain.toml` pins;
+- Android NDK r29, and `cargo-ndk`;
+- the phone's firmware, for the stock recovery the image is built on.
+
+## 1. Take the stock recovery out of Samsung's firmware
+
+Samsung ships an Odin package, not a payload dump, so `skyward-pack stock`
+(which reads a full OTA package off a URL) does not apply here. Unpack the AP
+file instead:
+
+```sh
+tar -xf AP_G781BXXU4DWA2_CL26154658_QB63859629_REV00_user_low_ship_MULTI_CERT_meta_OS13.tar.md5 recovery.img
+```
+
+Check it is the partition and not a stub — it must end in an AVB footer:
+
+```sh
+python tools/samsung_bootimg.py verify recovery.img
+# recovery.img: header, sections and AVB footer agree
+```
+
+Keep its size: `skyward-pack` reads the partition size from that footer, and the
+image it writes comes out exactly that large.
+
+## 2. Build the recovery service
+
+```sh
+cargo ndk -t arm64-v8a --platform 30 build --release -p skyward
+cargo build --release -p skyward-pack
+```
+
+The first program a second system starts before any library is there has to be
+static:
+
+```sh
+RUSTFLAGS="-C target-feature=+crt-static" \
+  cargo ndk -t arm64-v8a --platform 30 build --release -p skyward-system-init \
+  --target-dir target/system-init
+```
+
+## 3. Pack the image
+
+```sh
+target/release/skyward-pack recovery \
+  --stock recovery.img \
+  --binary target/aarch64-linux-android/release/skyward \
+  --system-init target/system-init/aarch64-linux-android/release/system-init \
+  --config devices/r8q.toml \
+  --font resources/fonts/MiSansVF.ttf \
+  --mono resources/fonts/KirkMono-Regular.ttf \
+  --mono-license resources/fonts/KirkMono-OFL.txt \
+  --out target/aether-r8q.img
+```
+
+With the v2 support in `patch/` applied, this reads the Samsung image, swaps
+`system/bin/recovery`, adds the fonts, the device file and the MTP rc, appends
+`SEANDROIDENFORCE`, signs the result and pads it to 82,694,144 bytes.
+
+Check the result before it goes near a phone:
+
+```sh
+python tools/samsung_bootimg.py verify target/aether-r8q.img
+```
+
+## 4. Wrap it for Odin
+
+Odin takes a tar, and the `.md5` suffix is what makes it check the archive:
+
+```sh
+cd target && tar -cf aether-r8q.img.tar aether-r8q.img && md5sum aether-r8q.img.tar > aether-r8q.img.tar.md5
+```
+
+## 5. Flash
+
+**Read this first.** r8q is a Samsung with Knox. Flashing a recovery that has
+never booted, on a phone whose data is encrypted, can leave it in a state where
+only a full firmware restore brings it back — and that erases everything.
+
+1. Unlock the bootloader: **Settings → Developer options → OEM unlocking**, then
+   power off, hold both volume keys and plug in USB, and confirm. This wipes the
+   phone, and it trips Knox permanently: Samsung Pay, Secure Folder and some
+   banking apps stop working.
+2. Boot to Download mode (volume down + power, then volume up).
+3. Odin: the tar in **AP**, `F. Reset Time` only, no repartition.
+4. Let it reboot into recovery.
+
+If it does not come up, flash the stock `recovery.img` back the same way, or the
+whole AP file, and the phone is as it was — minus the data the unlock wiped.
+
+## Building without a phone
+
+The UI can be drawn on a computer, which is the fastest way to see a change:
+
+```sh
+cargo run --release -p skyward-preview -- target/preview --lang en
+```
+
+`--lang id` draws it in Indonesian, which is one of the fifteen locales the
+upstream project ships.
