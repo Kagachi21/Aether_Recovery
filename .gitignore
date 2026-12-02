@@ -3,4 +3,6 @@ target/
 *.img
 *.tar
 *.tar.md5
+*.body
 __pycache__/
+.workbuddy-ai/
