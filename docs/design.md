@@ -28,8 +28,10 @@ bright screen at 2 a.m. is a hostile thing.
 
 The accent is violet rather than the usual recovery orange: orange is the colour
 of a warning, and most of what this screen does is not a warning. Warnings keep
-orange for themselves — `danger` for data loss, `#FBBF24` for a risk that can be
-undone.
+a colour the accent never takes: `danger` for data loss and for low battery,
+including the battery's PNG icons and its XML tints. The base's low-battery
+`#ffa244` therefore becomes `#FF5D6C`, not an amber that could read as the
+accent's warm cousin.
 
 Every text/background pair above clears WCAG AA at 4.5:1, and `text` clears AAA.
 
@@ -102,3 +104,28 @@ The home page is the design in one screen: four targets big enough to hit
 without looking, and under them a single line of state — `SM-G781B · 62% ·
 41.2 GB free · /data encrypted` — which is the answer to the question everyone
 actually has when they open a recovery.
+
+## How this lands on the OrangeFox base
+
+The base is OrangeFox R12.0, whose theme engine is TWRP's: XML that names
+resources, and assets that are either PNG or SVG tinted at load time. That is a
+better fit for this design than it first looks, because almost every colour in
+the interface is a `tint` attribute rather than baked into an image — 246 uses
+of `#413327` alone, all of them a tint.
+
+| Design token | Where it becomes real |
+| --- | --- |
+| `aether` `#7C5CFF` | `twres/themes/accent.xml` — nine SVG tints and the `accent` variable; `twres/themes/styles/Aether.xml` |
+| `bg` `#0B0E14` | the page fill, from `styles/Aether.xml`'s `%background%` family |
+| `surface` / `surface-raised` | `styles/Aether.xml` card and sheet fills |
+| `text` / `text-dim` | `styles/Aether.xml` — replacing the cream theme's `#413327` and `#3c3125` |
+| `danger` / `success` | kept from the base's red and green, only lifted for contrast |
+| low-battery warning | `#ffa244` in the base's PNGs and tints → `#FF5D6C` |
+| MiSans | already in the image; `twres/themes/font.xml` names it |
+| hold-to-confirm | the base has no such control; it is the first thing the Rust UI adds |
+
+`styles/Aether.xml` is derived from the base's `Dark.xml`, which already points
+at the `Default/` asset set — so the dark surfaces exist and only the palette
+moves. Nothing is redrawn by hand: `tools/aether_skin.py` applies the colour map
+and `tools/aether_theme.py check` refuses a theme whose references do not
+resolve or whose text does not clear 4.5:1.

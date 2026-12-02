@@ -85,7 +85,7 @@ impl V2Image {
     }
 
     pub fn parse(raw: &[u8]) -> Result<Self> {
-        ensure!(raw.len() > HEADER_LEN, "the image is shorter than a v2 header");
+        ensure!(raw.len() >= HEADER_LEN, "the image is shorter than a v2 header");
         ensure!(raw.get(..8) == Some(MAGIC), "not a boot image");
         let version = u32_at(raw, 40)?;
         ensure!(version == 2, "header version {version}, not 2");
@@ -205,7 +205,7 @@ impl V2Image {
 
 /// Whether an image is one this module reads, so the packer can pick.
 pub fn is_v2(raw: &[u8]) -> bool {
-    raw.get(..8) == Some(MAGIC) && raw.get(40..44) == Some(&2u32.to_le_bytes())
+    raw.get(..8) == Some(MAGIC) && raw.get(40..44) == Some(&[2u8, 0, 0, 0][..])
 }
 
 #[cfg(test)]

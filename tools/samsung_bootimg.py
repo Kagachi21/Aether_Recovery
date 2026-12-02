@@ -100,10 +100,16 @@ class Image:
         return img
 
     def body_len(self) -> int:
+        """Where the dtb starts: after the dtbo, wherever `body()` would put it.
+
+        Computed from the sections rather than from `self.dtbo_offset`, which
+        `body()` moves: the answer must not depend on whether a repack has
+        already happened.
+        """
         end = self.page_size + self.page(self.kernel_size) + self.page(self.ramdisk_size)
         end += self.page(self.second_size)
         if self.dtbo_size:
-            end = self.dtbo_offset + self.page(self.dtbo_size)
+            end = max(end, self.dtbo_offset) + self.page(self.dtbo_size)
         return end
 
     def footer(self) -> tuple[int, int, int]:
@@ -147,13 +153,29 @@ def unpack(path: Path, out: Path) -> Image:
 
 
 def pack(src: Path, out: Path, base: Path) -> None:
-    """Lay the sections in `src` back over the image they came from."""
+    """Lay the sections in `src` back over the image they came from.
+
+    The sections have to be the image's own. The vbmeta after them is signed
+    over those exact bytes, so any change — of length or of content — leaves a
+    signature that no longer covers what is there. Changing an image is a job
+    for `body` and a signer, not for this.
+    """
     img = Image.read(base)
+    before = (img.kernel, img.ramdisk, img.dtbo, img.dtb)
     for name in ("kernel", "ramdisk", "dtbo", "dtb"):
         p = src / name
         if p.exists():
             setattr(img, name, p.read_bytes())
+    after = (img.kernel, img.ramdisk, img.dtbo, img.dtb)
     body = img.body() + SAMSUNG
+    if any(a != b for a, b in zip(before, after)):
+        raise ValueError(
+            "the sections are not the image's own: the vbmeta after them would "
+            "still cover the old body, whatever the size. Write the body out "
+            "and sign it instead:\n"
+            f"  python tools/samsung_bootimg.py body {src} {base} body.bin\n"
+            f"  sign body.bin for the 'recovery' partition (avbtool add_hash_footer "
+            f"with --partition_size {len(img.raw)}), then write the result back")
     _, vbmeta, _ = img.footer()
     if len(body) > vbmeta:
         raise ValueError(f"the image grew to {len(body)}, past the vbmeta at {vbmeta}")
@@ -166,29 +188,34 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     cmd, arg = argv[1], Path(argv[2])
-    if cmd == "unpack":
-        img = unpack(arg, Path(argv[3]))
-        print(f"{arg.name}: {len(img.raw)} bytes, header v{img.header_version}, "
-              f"kernel {len(img.kernel)}, ramdisk {len(img.ramdisk)}, "
-              f"dtbo {len(img.dtbo)}, dtb {len(img.dtb)}")
-    elif cmd == "verify":
-        Image.read(arg).verify()
-        print(f"{arg.name}: header, sections and AVB footer agree")
-    elif cmd == "pack":
-        pack(arg, Path(argv[3]), Path(argv[4]))
-    elif cmd == "body":
-        # What an image is signed over: the sections, then Samsung's mark, and
-        # nothing of the vbmeta or the partition's padding.
-        img = Image.read(Path(argv[3]))
-        for name in ("kernel", "ramdisk", "dtbo", "dtb"):
-            p = arg / name
-            if p.exists():
-                setattr(img, name, p.read_bytes())
-        Path(argv[4]).write_bytes(img.body() + SAMSUNG)
-        print(f"{argv[4]}: {len(img.body()) + len(SAMSUNG)} bytes to sign")
-    else:
-        print(__doc__)
-        return 2
+    try:
+        if cmd == "unpack":
+            img = unpack(arg, Path(argv[3]))
+            print(f"{arg.name}: {len(img.raw)} bytes, header v{img.header_version}, "
+                  f"kernel {len(img.kernel)}, ramdisk {len(img.ramdisk)}, "
+                  f"dtbo {len(img.dtbo)}, dtb {len(img.dtb)}")
+        elif cmd == "verify":
+            Image.read(arg).verify()
+            print(f"{arg.name}: header, sections and AVB footer agree")
+        elif cmd == "pack":
+            pack(arg, Path(argv[3]), Path(argv[4]))
+        elif cmd == "body":
+            # What an image is signed over: the sections, then Samsung's mark,
+            # and nothing of the vbmeta or the partition's padding.
+            img = Image.read(Path(argv[3]))
+            for name in ("kernel", "ramdisk", "dtbo", "dtb"):
+                p = arg / name
+                if p.exists():
+                    setattr(img, name, p.read_bytes())
+            body = img.body() + SAMSUNG
+            Path(argv[4]).write_bytes(body)
+            print(f"{argv[4]}: {len(body)} bytes to sign")
+        else:
+            print(__doc__)
+            return 2
+    except (ValueError, OSError) as e:
+        print(f"{arg.name}: {e}", file=sys.stderr)
+        return 1
     return 0
 
 

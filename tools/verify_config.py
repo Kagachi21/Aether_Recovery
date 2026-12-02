@@ -65,6 +65,8 @@ def fields(where: str, table: dict, schema: dict, errors: list[str]) -> None:
         ok = isinstance(value, kind) or (kind is float and isinstance(value, int) and not isinstance(value, bool))
         if not ok:
             errors.append(f"{where}.{name}: {type(value).__name__}, not {kind.__name__}")
+        elif kind is list and not all(isinstance(item, str) for item in value):
+            errors.append(f"{where}.{name}: holds something that is not a string")
     known = set(schema) | {"service", "services"}
     for name in table:
         if name not in known:
@@ -86,20 +88,28 @@ def check(cfg: dict) -> list[str]:
             fields(section, cfg[section], SCHEMA[section], errors)
 
     for n, log in enumerate(cfg.get("wipe", {}).get("logs", [])):
+        if not isinstance(log, str):
+            continue
         # Paths in the file are the phone's, so they are read as posix ones.
         parts = [p for p in log.split("/") if p]
         if not log.startswith("/data/") or ".." in parts or len(parts) < 2:
             errors.append(f"wipe.logs[{n}]: {log} is not a folder inside /data")
 
     for n, name in enumerate(cfg.get("backup", {}).get("efs", [])):
+        if not isinstance(name, str):
+            continue
         if not name or "/" in name:
             errors.append(f"backup.efs[{n}]: {name!r} is not a partition's name")
 
     for n, name in enumerate(cfg.get("partitions", {}).get("mounted", [])):
+        if not isinstance(name, str):
+            continue
         if not name or "/" in name:
             errors.append(f"partitions.mounted[{n}]: {name!r} is not a partition's name")
 
     for n, folder in enumerate(cfg.get("backup", {}).get("data_skipped", [])):
+        if not isinstance(folder, str):
+            continue
         if not folder or folder.startswith("/") or ".." in Path(folder).parts:
             errors.append(f"backup.data_skipped[{n}]: {folder!r} is not a path from /data")
 

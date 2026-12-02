@@ -1,0 +1,81 @@
+# Task board
+
+Legend: **done** = built and checked here · **unverified** = written but nothing
+could run it (no phone, no Rust toolchain) · **todo** = not started ·
+**blocked** = needs the phone or Samsung firmware.
+
+Everything marked *unverified* has the command that settles it written under it,
+so it can be finished at home without guessing.
+
+## A. The OrangeFox base and the Aether theme
+
+| | Task | Evidence |
+| --- | --- | --- |
+| done | Decode the r8q recovery image: header v2, 82,694,144 bytes, kernel / ramdisk / dtbo / dtb / `SEANDROIDENFORCE` / AVB footer, every offset measured | `docs/analysis.md` |
+| done | Unpack and repack the image byte-identically | sha256 `eae2c4d6…8921c` before and after |
+| done | Unpack and repack the 76,192,768-byte cpio byte-identically — 4,000 entries, trailer inode and 512-byte tail included | `python tools/ramdisk.py roundtrip` |
+| done | Skin: OrangeFox theme → Aether theme, deterministic and idempotent | `tools/aether_skin.py` |
+| done | Theme gate: 76 XML parse, no OrangeFox accent or warning amber left, 1,347 asset references resolve, contrast 16.3:1 and 7.9:1 | `python tools/aether_theme.py check` |
+| done | The theme as one archive, 405 entries, all under `twres/`, no path escapes | `dist/aether-theme-r8q.zip` |
+| done | Bake the theme into the image: 84 files replaced, image exactly 82,694,144 bytes, kernel/dtbo/dtb byte-identical to the base | `dist/aether-r8q.img` |
+| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, build and config — 20 tests | `python -m unittest tools.test_aether -v` |
+| blocked | Flash it and look at it | needs the phone |
+
+## B. The Rust path
+
+| | Task | Command that settles it |
+| --- | --- | --- |
+| unverified | Header v2 support, `patch/skyward-bootimg/src/v2.rs` | `cargo test -p skyward-bootimg` |
+| unverified | The packer change in `docs/port.md` | `cargo build -p skyward-pack` |
+| todo | Compile for the phone | `cargo ndk -t arm64-v8a --platform 30 build --release -p skyward` |
+| todo | Prove the packed image keeps kernel, dtbo and dtb identical to stock | unpack both, `cmp` |
+
+The three unit tests in `v2.rs` need no NDK and no phone — only `rustup`. That is
+the first thing to run at home.
+
+## C. Device gaps
+
+Each needs something read off the phone that is not in the recovery partition.
+
+| | Task | What is missing |
+| --- | --- | --- |
+| todo | Reboot to Download mode (Odin) | Samsung's `download` misc command; the theme has no page for it |
+| todo | Wipe `keydata` / `keyrefuge` | the partitions are named in `twrp.flags`, the UI has no entry |
+| todo | WLAN in recovery | `/vendor/etc/wifi` and `/vendor/firmware/wlan` paths from the vendor partition |
+| todo | Vibration | r8q's motor is `timed_output` with `num_waves`/`multi_freq`, not a resonance frequency |
+| todo | Hold-to-confirm for destructive actions | the base has no such control; the theme cannot add one, the Rust UI can |
+| todo | Flashable theme zip | the archive has no `META-INF`, and this build reads no theme from `/sdcard`; the theme goes into the image instead |
+
+## D. Verification debt
+
+Nothing here closes without hardware, and each is a prerequisite for the next.
+
+1. It boots at all.
+2. The panel comes up at 1080×2400 and the Aether palette is what shows.
+3. Touch lands where the finger is (`hbtp`, and `hbtp_vm` must stay ignored).
+4. Brightness works (`panel0-backlight`).
+5. `/data` decrypts with the lock screen's password.
+6. Install, backup, restore, wipe — in that order, each on data that can be lost.
+
+## Bugs fixed in this change
+
+| Bug | Where it was |
+| --- | --- |
+| A repack with a different ramdisk size kept a stale vbmeta and the wrong padding | `tools/samsung_bootimg.py` `pack()` |
+| `body_len()` gave different answers before and after a repack | `tools/samsung_bootimg.py` |
+| `is_v2()` compared `Option<&[u8]>` with `Option<&[u8; 4]>` — would not compile | `patch/.../v2.rs` |
+| Header length check was `>` where the header is exactly the boundary | `patch/.../v2.rs` |
+| The porting diff left `size` unused and called `write` with the wrong arity | `docs/port.md` |
+| The cpio writer's trailer used inode 0 and mode 0, so a repack was 60 bytes short | `tools/ramdisk.py` |
+| The skin's hue band started at 10°, leaving the splash's 9° bottom band and the icons' 47° edge orange | `tools/aether_skin.py` — band is now 5–50° |
+| Low battery was mapped to a general amber (43°, still inside the orange band) instead of a warning red | `tools/aether_skin.py` — `#ffa244` → `#FF5D6C` in XML and PNGs, warning PNGs move to hue 354° |
+| Two copies of the raster test class disagreed on what counted as orange, so seven tests failed against a stale theme | `tools/test_aether.py` — one raster class, one detector, plus a warning-tint regression test |
+
+## Known and deliberate, not bugs
+
+- `twres/resources/styles.xml` and `twres/themes/sed/splash.xml` do not parse as
+  XML, in the base image as well as in Aether: TWRP's dialect allows attributes
+  that begin with a digit (`<states 100="battery100" …>`). The gate reports them
+  as set aside rather than pretending they parsed.
+- The built image has no AVB footer. The base's signature covers a ramdisk that
+  no longer exists, and re-signing needs Samsung's key. See `docs/status.md`.

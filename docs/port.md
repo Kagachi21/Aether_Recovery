@@ -70,6 +70,8 @@ bytes come out. This is the whole change, against
 -        let bytes = img.to_bytes()?;
 -        write(&out, &img, &avb::footed(&bytes, "recovery", size, &Sha256::digest(&bytes))?)
 +        let ramdisk = rd.encode()?;
++        // Both layouts sign the same thing — the body the partition holds, to
++        // the size the footer gives it — so `size` is used by either branch.
 +        let bytes = match (&mut img, &mut v2) {
 +            (Some(img), _) => {
 +                img.ramdisk = ramdisk;
@@ -81,7 +83,7 @@ bytes come out. This is the whole change, against
 +                // The body ends in SEANDROIDENFORCE; the signer covers it whole
 +                // and the result fills the partition the footer gave.
 +                let body = img.body();
-+                let signed = avb::footed(&body, "recovery", img.partition_size, &Sha256::digest(&body))?;
++                let signed = avb::footed(&body, "recovery", size, &Sha256::digest(&body))?;
 +                img.to_partition(&signed)?
 +            }
 +            _ => unreachable!("an image is one layout or the other"),
@@ -90,9 +92,19 @@ bytes come out. This is the whole change, against
      }
 ```
 
-`write` currently takes the image as well as the bytes; with two layouts it is
-simpler to let it take the bytes and print their length. That is a two-line
-change in the same file.
+`write` currently takes the image as well as the bytes; with two layouts there
+is no single image type to hand it, so it takes the bytes and prints their
+length instead. The signature is the only thing that changes:
+
+```diff
+-fn write(out: &Path, img: &BootImage, bytes: &[u8]) -> Result<()> {
++fn write(out: &Path, bytes: &[u8]) -> Result<()> {
+     std::fs::write(out, bytes).with_context(|| format!("write {}", out.display()))?;
+-    println!("{}: {} bytes, header v{}", out.display(), bytes.len(), img.header_version());
++    println!("{}: {} bytes", out.display(), bytes.len());
+     Ok(())
+ }
+```
 
 ## 3. The device
 

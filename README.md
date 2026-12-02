@@ -1,74 +1,130 @@
 # Aether Recovery — Samsung Galaxy S20 FE (r8q)
 
-A recovery written in Rust, for the Snapdragon 865 S20 FE. It is a port of
-[Skyward](https://github.com/kirklin/skyward) to this board, plus the part
-Skyward does not have: Samsung's boot image layout.
+A recovery for the Snapdragon 865 S20 FE, built on the **OrangeFox R12.0 r8q
+image** as its base, wearing an Aether theme instead of OrangeFox's, with a Rust
+recovery being brought up alongside it.
 
 `r8q` covers both Snapdragon models — **SM-G780G (4G)** and
 **SM-G781B/W/U/U1/N (5G)**. The 4G model sold as SM-G780F is Exynos 990 on the
 `r8s` board and is *not* this phone; nothing here applies to it.
 
-> **Read `docs/status.md` before flashing anything.** This port has never booted
-> on hardware. The image is deliberately not in this repository.
+> **Read `docs/status.md` before flashing anything.** The image builds and
+> verifies, but it has never been booted on hardware, and it carries no AVB
+> signature. That is stated plainly rather than papered over.
+
+## Why the OrangeFox base
+
+It is the one recovery known to boot on this board. Its kernel, dtbo, dtb and
+`SEANDROIDENFORCE` marker are Samsung's own and they work; rebuilding them is
+how a port ends up with a phone that shows nothing. So the base keeps all of
+that, and this repository changes exactly one thing inside it: the theme.
+
+The build proves it — the packed image's kernel, dtbo and dtb are byte-identical
+to the base image's, and the image is exactly 82,694,144 bytes, the partition's
+size.
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
-| `devices/r8q.toml` | the device file: panel, partitions, what a backup takes, what a wipe erases |
-| `patch/skyward-bootimg/src/v2.rs` | header v2 support — the blocker, and the fix |
-| `tools/samsung_bootimg.py` | the same layout in Python, checked against a real image |
-| `tools/verify_config.py` | the device file checked without a Rust build |
-| `docs/analysis.md` | what the r8q recovery partition actually contains, measured |
-| `docs/port.md` | the port, with the diff |
-| `docs/features.md` | OrangeFox R12.0 → Aether, feature by feature, gaps included |
-| `docs/design.md` | the UI: colour, type, motion, and the rules that keep it safe |
-| `docs/build.md` | building it, and the flash procedure with its warnings |
+| `theme/aether/twres/` | the Aether theme: generated from the base, not hand-drawn |
+| `tools/aether_skin.py` | OrangeFox theme → Aether theme: colour map over XML, hue shift over PNG |
+| `tools/aether_theme.py` | the gate (`check`) and the theme as one archive (`build`) |
+| `tools/aether_build.py` | base tar → theme in the ramdisk → image → Odin tar |
+| `tools/samsung_bootimg.py` | header v2, read and written; unpack→repack is byte-identical |
+| `tools/ramdisk.py` | the cpio inside the ramdisk, read and written the same way |
+| `tools/verify_config.py` | `devices/r8q.toml` checked without a Rust build |
+| `devices/r8q.toml` | the device file for the Rust recovery |
+| `patch/skyward-bootimg/src/v2.rs` | header v2 support for Skyward, which reads v3/v4 only |
+| `TASKS.md` | what is done, what is unverified, what is still missing |
+| `docs/` | analysis, port, feature parity, design, build, status |
 
 ## Quick start
 
 ```sh
-# check the device file, no toolchain needed
-python tools/verify_config.py devices/r8q.toml
+# the theme, checked and zipped
+python tools/aether_skin.py --base work/orangefox/rd/twres --out theme/aether/twres
+python tools/aether_theme.py check --theme theme/aether/twres --base work/orangefox/rd/twres
+python tools/aether_theme.py build --theme theme/aether/twres --out dist/aether-theme-r8q.zip
 
-# look at a real r8q recovery partition
-python tools/samsung_bootimg.py verify recovery.img
-python tools/samsung_bootimg.py unpack recovery.img out/
+# the image, from the OrangeFox base
+python tools/aether_build.py --base OrangeFox-R12.0-Unofficial-r8q.img.tar \
+    --theme theme/aether/twres --out dist/aether-r8q
 
-# build — see docs/build.md for the toolchain and the stock image
-cargo ndk -t arm64-v8a --platform 30 build --release -p skyward
+# the proofs
+python tools/samsung_bootimg.py verify work/orangefox/recovery.img
+python tools/ramdisk.py roundtrip work/orangefox/ramdisk.cpio
+python -m unittest tools.test_aether -v
 ```
+
+The `.img`, `.img.tar` and `.tar.md5` outputs are build products and are ignored
+by git: they are made here from your own OrangeFox base, not checked in. The
+theme archive, the theme tree and every tool that produces them are tracked.
+
+## The theme
+
+OrangeFox's UI is TWRP's: XML naming resources, SVG icons tinted at load time,
+and PNG assets. Nearly every colour is a `tint` attribute, so Aether is a
+deterministic transform rather than a redraw — 82 distinct colours in 78 XML
+files, of which the ones carrying a role are mapped:
+
+| OrangeFox | Aether | Role |
+| --- | --- | --- |
+| `#ed6f02` | `#7C5CFF` | accent — 23 uses, every one a tint |
+| `#413327` `#ffe2bd` | `#E8ECF5` | primary text |
+| `#3c3125` | `#9AA6BF` | secondary text |
+| `#f9f1e7` | `#0B0E14` | the page |
+| `#fff8f2` `#eedfc8` | `#141926` `#1C2233` | cards, raised surfaces |
+| `#ec4435` `#31a952` | `#FF5D6C` `#34D399` | danger, success — kept apart on purpose |
+| `#ffa244` | `#FF5D6C` | low battery — a warning, never the accent or a general amber |
+
+Raster assets are left alone unless they actually hold a brand colour: 67 of 144
+PNGs moved hue into the violet band, with their dimensions and alpha channel
+untouched. The band reaches from the splash's 9° bottom band to the icons' 47°
+antialiased edge; low-battery PNGs go to 354° instead, and the two author
+portraits are copied byte-for-byte. Cream keyboard caps stay cream — OrangeFox's
+own dark theme draws them that way, and turning them black would make the
+keyboard vanish.
+
+The gate refuses a theme whose XML does not parse, whose asset references do not
+resolve, which still carries an OrangeFox accent or the old warning amber, or
+whose text does not clear 4.5:1 against its background.
+
+`dist/aether-theme-r8q.zip` is that tree in one file — an archive for inspecting
+or diffing, **not a flashable zip**: it has no `META-INF`, and the theme is not
+read from `/sdcard` by this build. The way to install Aether is the way it is
+built here: into the image.
 
 ## The one thing worth knowing
 
-Skyward builds a recovery by laying a new ramdisk over the phone's **stock**
-recovery image. It reads that image with a parser that understands header v3 and
-v4, the layout Android moved to when the ramdisk left the boot image. r8q is
-header **v2**: kernel, ramdisk, recovery dtbo, dtb, `SEANDROIDENFORCE`, AVB
-footer — all in one 82,694,144-byte partition. So no device file, however
-careful, can make Skyward build for this phone. `patch/` is that missing layer,
-and `tools/samsung_bootimg.py` is the proof it matches the real thing: unpack
-and repack the working OrangeFox image and the SHA-256 does not change.
+The base image ends in an AVB footer that signs the ramdisk. Change the theme and
+that signature is wrong — there is no way around it without Samsung's key. An
+unlocked bootloader does not check it, which is how every custom recovery for
+this phone works; a locked one will refuse the image. `tools/aether_build.py`
+therefore writes the image **without** AVB metadata and prints the `avbtool`
+command that adds it properly, rather than emitting a signature it cannot make.
 
 ## Credits and licence
 
-Skyward is GPL-3.0-or-later, and so is this. The layout knowledge comes from
-OrangeFox R12.0's r8q image, from
+GPL-3.0-or-later, as OrangeFox and Skyward are. Layout knowledge comes from
+OrangeFox R12.0's r8q image,
 [iljasrb/android_device_samsung_r8q-AERA](https://github.com/iljasrb/android_device_samsung_r8q-AERA),
-from [TeamWin/android_device_samsung_r8q](https://github.com/TeamWin/android_device_samsung_r8q),
-and from [LineageOS/android_kernel_samsung_sm8250](https://github.com/LineageOS/android_kernel_samsung_sm8250).
-No proprietary blobs are redistributed here.
+[TeamWin/android_device_samsung_r8q](https://github.com/TeamWin/android_device_samsung_r8q)
+and [kirklin/skyward](https://github.com/kirklin/skyward). No proprietary blobs
+are redistributed here.
 
 ---
 
 ### Ringkasan (Bahasa Indonesia)
 
-Ini port recovery Rust **Skyward** ke Galaxy S20 FE chipset Snapdragon (r8q),
-mencakup varian 4G (SM-G780G) dan 5G (SM-G781B). Varian 4G Exynos (SM-G780F)
-berbeda board (r8s) dan tidak didukung.
+Aether dibangun **di atas image OrangeFox R12.0 untuk r8q** — kernel, dtbo, dtb,
+dan penanda `SEANDROIDENFORCE`-nya tetap milik Samsung dan tidak disentuh, karena
+itulah yang terbukti bisa boot di board ini. Yang diganti hanya temanya.
 
-Yang sudah terbukti: struktur image recovery r8q (header v2, 82.694.144 byte,
-kernel + ramdisk + dtbo + dtb + `SEANDROIDENFORCE` + footer AVB) terbaca benar —
-unpack lalu repack menghasilkan file yang **identik byte-per-byte**. Yang belum:
-kode Rust belum pernah dikompilasi (mesin ini tidak punya linker/NDK), dan image
-belum pernah di-boot ke HP. Baca `docs/status.md` dulu sebelum flashing.
+Sudah terbukti: image hasil build **persis 82.694.144 byte**, dan kernel, dtbo,
+serta dtb-nya **identik byte-per-byte** dengan base. Tema lolos gate: tidak ada
+aksen oranye tersisa, 1.347 referensi aset resolve, kontras 16,3:1.
+
+Belum: image belum pernah di-boot (tidak ada HP), dan **tanpa tanda tangan AVB** —
+bootloader unlocked tidak memeriksanya, yang terkunci akan menolak. Baca
+`TASKS.md` untuk daftar yang sudah dan belum.

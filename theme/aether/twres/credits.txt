@@ -1,0 +1,24 @@
+
+
+Aether Recovery Credits
+--------------------------
+
+* TWRP Team
+* The Posy - for cursor
+
+== R12 interface refresh ==
+* fordownloads
+* Ctapchuk
+* MrYacha
+
+== Supported by ==
+* Vercel
+* General Translation
+* GitLab.com
+* JetBrains
+* ua-hosting.company
+* Bakers on the our OpenCollective page
+
+* Our maintainers
+* Our testers who test many builds per day
+* Our users and community
