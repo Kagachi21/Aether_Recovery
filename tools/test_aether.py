@@ -306,3 +306,41 @@ class Config(unittest.TestCase):
                         code = verify_config.main(["verify_config.py", str(path)])
                     self.assertEqual(code, 1)
                     self.assertIn(expected, out.getvalue())
+
+
+class BaseClaims(unittest.TestCase):
+    """The two device gaps the task board lists, as the base already carries them.
+
+    These read files, so they prove the OrangeFox base ships the flags, the
+    button and the string. They do not prove either feature works on a phone:
+    `tw_download_mode` is a variable the bootloader sets at runtime, and a
+    `wipeingui` flag only decides what the wipe list shows. Presence here is the
+    half of the claim that a file can settle.
+    """
+
+    RD = BASE_THEME.parent
+
+    def test_keydata_and_keyrefuge_are_flagged_wipeable_in_the_base(self):
+        lines = [line for line in (self.RD / "system/etc/twrp.flags").read_text().splitlines()
+                 if line.startswith(("/keydata", "/keyrefuge"))]
+        self.assertEqual(len(lines), 2, "the base names both partitions, once each")
+        for line in lines:
+            self.assertIn("flags=", line)
+            self.assertIn("wipeingui", line)
+
+    def test_the_wipe_page_draws_the_list_the_flags_build(self):
+        for tree in (BASE_THEME, THEME):
+            with self.subTest(tree=tree.name, parent=tree.parent.name):
+                page = (tree / "pages/wipe.xml").read_text()
+                self.assertIn("tw_wipe_list", page)
+                self.assertIn('<listtype name="wipe"/>', page)
+
+    def test_the_reboot_page_offers_download_mode(self):
+        for tree in (BASE_THEME, THEME):
+            with self.subTest(tree=tree.name, parent=tree.parent.name):
+                page = (tree / "pages/reboot.xml").read_text()
+                self.assertIn('var1="tw_download_mode" var2="1"', page)
+                self.assertIn("tw_action_param=download", page)
+
+    def test_the_recovery_binary_carries_the_download_flag(self):
+        self.assertIn(b"tw_download_mode", (self.RD / "system/bin/recovery").read_bytes())
