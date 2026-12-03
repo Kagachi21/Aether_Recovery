@@ -30,6 +30,7 @@ BASE_IMG = ROOT / "work" / "orangefox" / "recovery.img"
 BASE_CPIO = ROOT / "work" / "orangefox" / "ramdisk.cpio"
 BASE_THEME = ROOT / "work" / "orangefox" / "rd" / "twres"
 THEME = ROOT / "theme" / "aether" / "twres"
+OVERLAY = ROOT / "devices" / "overlay"
 BASE_TAR = ROOT / "OrangeFox-R12.0-Unofficial-r8q.img.tar"
 
 PARTITION = 82694144
@@ -280,6 +281,15 @@ class Build(unittest.TestCase):
             if path.is_file():
                 name = "twres/" + path.relative_to(THEME).as_posix()
                 self.assertEqual(self.entries[name].data, path.read_bytes(), name)
+
+    def test_the_overlay_enables_boot_and_recovery_image_flashing(self):
+        name = "system/etc/twrp.flags"
+        self.assertEqual(self.entries[name].data, (OVERLAY / name).read_bytes())
+        flags = self.entries[name].data.decode()
+        for partition in ("/boot", "/dtbo", "/recovery"):
+            with self.subTest(partition=partition):
+                line = next(line for line in flags.splitlines() if line.startswith(partition))
+                self.assertIn("flashimg=1", line)
 
 
 class Config(unittest.TestCase):

@@ -7,7 +7,10 @@
 #
 # Everything here was read off a real r8q recovery partition (OrangeFox
 # R12.0, BOARD_RECOVERYIMAGE_PARTITION_SIZE 82694144) and off the device tree
-# it was built from. Where a value could not be read from either, the comment
+# it was built from. The two public TWRP trees corroborate it; see
+# docs/device-trees.md. Their prebuilt kernels, dtbs and dtbos are different
+# builds, so this port keeps the OrangeFox sections and uses the trees for
+# configuration evidence only. Where a value could not be read, the comment
 # says so and the section is left out rather than guessed at.
 
 [device]
@@ -32,6 +35,10 @@ diagonal = 6.5
 # The panel's corners are rounded; the exact radius is not published, and this
 # is the radius the pages round their leading corners to as they slide.
 corner_radius = 48
+# Both TWRP trees put brightness at
+# /sys/class/backlight/panel0-backlight/brightness with a maximum of 486;
+# ata-kaner's default is 128, bm0x's 255. The panel offset is 89 (ata-kaner),
+# not the 100 bm0x uses, which is the 1080x1920 theme space this port builds in.
 
 [modules]
 # r8q ships a monolithic kernel: the device tree's BoardConfig says so, and
@@ -44,7 +51,9 @@ load = []
 
 [partitions]
 # The phone's own init mounts these before any of its programs start, at the
-# paths init.recovery.qcom.rc gives them.
+# paths init.recovery.qcom.rc gives them. ata-kaner names the super group
+# qti_dynamic_partitions, which is the group the base's fstab agrees with;
+# bm0x names samsung_dynamic_partitions and a smaller group size.
 mounted = ["efs", "persist"]
 
 # The modem's images and the firmware the phone's drivers ask the kernel for.
@@ -77,12 +86,15 @@ logs = ["/data/log", "/data/anr", "/data/tombstones", "/data/system/dropbox"]
 #
 # [wlan]     The QCA6390 driver is built into the kernel, and its firmware,
 #            wpa_supplicant and configuration live in the vendor partition,
-#            which this port has no dump of. Filling this in means reading
-#            /vendor/etc/wifi and /vendor/firmware/wlan off the phone.
+#            which this port has no dump of. Neither public TWRP tree configures
+#            recovery WLAN either, so this stays a gap until /vendor/etc/wifi and
+#            /vendor/firmware/wlan are read off the phone.
 #
-# [haptics]  Samsung's vibrator is a timed_output device with num_waves and
-#            multi_freq, not the resonance-frequency model Skyward drives, so
-#            there is no file to name here.
+# [haptics]  bm0x ships the Cirrus CS40L25A firmware (vendor/firmware/
+#            cs40l25a.wmfw and cs40l25a_exc.bin), so the motor is a
+#            force-feedback device rather than the resonance-frequency model
+#            Skyward drives. Neither tree names the sysfs node, so there is no
+#            file to put in this section yet.
 #
 # [[service]] Decryption needs keymaster and gatekeeper, but Skyward reads the
 #            programs for those off the installed system's own init scripts,

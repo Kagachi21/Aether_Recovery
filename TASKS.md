@@ -17,8 +17,8 @@ so it can be finished at home without guessing.
 | done | Skin: OrangeFox theme → Aether theme, deterministic and idempotent | `tools/aether_skin.py` |
 | done | Theme gate: 76 XML parse, no OrangeFox accent or warning amber left, 1,347 asset references resolve, contrast 16.3:1 and 7.9:1 | `python tools/aether_theme.py check` |
 | done | The theme as one archive, 405 entries, all under `twres/`, no path escapes | `dist/aether-theme-r8q.zip` |
-| done | Bake the theme into the image: 84 files replaced, image exactly 82,694,144 bytes, kernel/dtbo/dtb byte-identical to the base | `dist/aether-r8q.img` |
-| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, base claims, build and config — 24 tests | `python -m unittest tools.test_aether -v` |
+| done | Bake the theme and the device overlay into the image: 84 theme files and `twrp.flags` replaced, image exactly 82,694,144 bytes, kernel/dtbo/dtb byte-identical to the base | `dist/aether-r8q.img` |
+| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, base claims, overlay, build and config — 25 tests | `python -m unittest tools.test_aether -v` |
 | blocked | Flash it and look at it | needs the phone |
 
 ## B. The Rust path
@@ -39,10 +39,10 @@ Each needs something read off the phone that is not in the recovery partition.
 
 | | Task | What is missing |
 | --- | --- | --- |
-| unverified | Reboot to Download mode (Odin) | the base has the page button behind `tw_download_mode` and the binary carries the flag; needs the phone |
+| unverified | Reboot to Download mode (Odin) | both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true`, the page button and the binary flag are there; needs the phone |
 | unverified | Wipe `keydata` / `keyrefuge` | both are `wipeingui` in `twrp.flags`, so the base's wipe list shows them; needs the phone |
-| todo | WLAN in recovery | `/vendor/etc/wifi` and `/vendor/firmware/wlan` paths from the vendor partition |
-| todo | Vibration | r8q's motor is `timed_output` with `num_waves`/`multi_freq`, not a resonance frequency |
+| todo | WLAN in recovery | neither TWRP tree configures it; `/vendor/etc/wifi` and `/vendor/firmware/wlan` still have to be read off the phone |
+| todo | Vibration | bm0x ships the Cirrus CS40L25A firmware, a force-feedback motor; Skyward's schema only drives a resonance frequency, and no sysfs node is named |
 | todo | Hold-to-confirm for destructive actions | the base has no such control; the theme cannot add one, the Rust UI can |
 | todo | Flashable theme zip | the archive has no `META-INF`, and this build reads no theme from `/sdcard`; the theme goes into the image instead |
 
@@ -73,6 +73,8 @@ Nothing here closes without hardware, and each is a prerequisite for the next.
 | The task board called Download mode and `keydata`/`keyrefuge` gaps; both are already in the base's reboot page and wipe flags | `TASKS.md`, `docs/features.md`, and four `BaseClaims` tests |
 | Adding any theme file raised `KeyError: 'size'`, and a new theme directory had no cpio entry of its own | `tools/aether_build.py` — one entry constructor, parents created before the file |
 | `themes/style.xml` declared `theme_style="Aether"`, but no `styles/Aether.xml` exists | `tools/aether_skin.py` — `style.xml` names `Dark`, the palette file it copies; only the base's five style names are written |
+| `/boot` and `/recovery` could not be flashed as images; only `/dtbo` had `flashimg=1` | `devices/overlay/system/etc/twrp.flags` — both now match the TWRP trees |
+| A build whose output directory did not exist yet wrote the `.body` before creating the directory | `tools/aether_build.py` — the parent is made before the body is written |
 
 ## Known and deliberate, not bugs
 

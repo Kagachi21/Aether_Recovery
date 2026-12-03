@@ -23,6 +23,12 @@ The build proves it — the packed image's kernel, dtbo and dtb are byte-identic
 to the base image's, and the image is exactly 82,694,144 bytes, the partition's
 size.
 
+Two public TWRP device trees for r8q are used as configuration evidence, not as
+a kernel source: their prebuilt kernels, dtbs and dtbos are different builds
+from the sections that boot here. What they settle — Download mode, image
+flashing, brightness, the CS40L25A haptics firmware, the qti super group — is
+recorded in `docs/device-trees.md`.
+
 ## What is here
 
 | Path | What it is |
@@ -30,14 +36,15 @@ size.
 | `theme/aether/twres/` | the Aether theme: generated from the base, not hand-drawn |
 | `tools/aether_skin.py` | OrangeFox theme → Aether theme: colour map over XML, hue shift over PNG |
 | `tools/aether_theme.py` | the gate (`check`) and the theme as one archive (`build`) |
-| `tools/aether_build.py` | base tar → theme in the ramdisk → image → Odin tar |
+| `tools/aether_build.py` | base tar → theme and device overlay in the ramdisk → image → Odin tar |
 | `tools/samsung_bootimg.py` | header v2, read and written; unpack→repack is byte-identical |
 | `tools/ramdisk.py` | the cpio inside the ramdisk, read and written the same way |
 | `tools/verify_config.py` | `devices/r8q.toml` checked without a Rust build |
 | `devices/r8q.toml` | the device file for the Rust recovery |
+| `devices/overlay/` | ramdisk files replaced besides the theme — currently `twrp.flags`, so boot and recovery images can be flashed |
 | `patch/skyward-bootimg/src/v2.rs` | header v2 support for Skyward, which reads v3/v4 only |
 | `TASKS.md` | what is done, what is unverified, what is still missing |
-| `docs/` | analysis, port, feature parity, design, build, status |
+| `docs/` | analysis, port, feature parity, design, build, status, device trees |
 
 ## Quick start
 

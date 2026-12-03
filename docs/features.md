@@ -22,10 +22,10 @@ does not exist yet and this port does not pretend otherwise.
 | Mount / unmount | `twres/pages/mount.xml` | skyward |
 | File manager | `twres/pages/files.xml`, `rmmanager.xml` | skyward |
 | Terminal | `sbin/bash`, `sbin/nano` | skyward |
-| Reboot to system / recovery / bootloader / EDL | `twres/pages/reboot.xml` | skyward — EDL is there; **Download mode is a gap in Skyward**, but the base has it (see below) |
+| Reboot to system / recovery / bootloader / EDL | `twres/pages/reboot.xml` | skyward — EDL is there; **Download mode is a gap in Skyward**, but both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true` and the base has the page |
 | Logs | `sbin/printlog`, `prune_historic_logs.sh` | skyward |
-| Screen brightness | `panel0-backlight` in `system/bin/recovery` | skyward, `r8q.toml` gives the panel path |
-| Vibration | `timed_output/vibrator` in `vendor/ueventd.rc` | **gap** — Skyward drives resonance-frequency motors, r8q's is `timed_output` with `num_waves` |
+| Screen brightness | `panel0-backlight` in `system/bin/recovery` | skyward; both trees name `/sys/class/backlight/panel0-backlight/brightness`, max 486 |
+| Vibration | `timed_output/vibrator` in `vendor/ueventd.rc` | **gap** — bm0x ships the Cirrus CS40L25A firmware, a force-feedback motor; Skyward only drives a resonance frequency |
 
 ## OrangeFox extras
 
@@ -52,10 +52,12 @@ does not exist yet and this port does not pretend otherwise.
 | `SEANDROIDENFORCE` before the vbmeta | same |
 | Recovery dtbo at its absolute offset | same — it moves when the ramdisk grows |
 | Odin `.tar.md5` output | `docs/build.md` |
-| Download mode reboot | in the base — `twres/pages/reboot.xml` has the button behind `tw_download_mode`, and `system/bin/recovery` carries that flag; not tried on hardware |
-| `keydata` / `keyrefuge` wipe entries | in the base — both are `wipeingui` in `system/etc/twrp.flags`, and `wipe.xml` draws `listtype="wipe"`, so the list is built from those flags; not tried on hardware |
-| WLAN in recovery | gap — the vendor partition's firmware paths are not known here |
+| Download mode reboot | enabled — both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true`; the base's page and binary flag follow; not tried on hardware |
+| `keydata` / `keyrefuge` wipe entries | enabled — both are `wipeingui` in `system/etc/twrp.flags`, and `wipe.xml` draws `listtype="wipe"`; not tried on hardware |
+| Boot / recovery image flashing | enabled by `devices/overlay/system/etc/twrp.flags`, which adds the `flashimg=1` flags both trees carry and the base omits |
+| WLAN in recovery | gap — neither TWRP tree configures it, and the vendor partition's firmware paths are not known here |
 
 The gaps are listed rather than filled with a guess: a recovery that boots and
 then reboots into the wrong mode, or wipes a partition the phone needs to
-decrypt itself, is worse than one that says it cannot.
+decrypt itself, is worse than one that says it cannot. `docs/device-trees.md`
+records what the two public TWRP trees settle and what they do not.

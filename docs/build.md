@@ -1,10 +1,30 @@
 # Building Aether for r8q
 
-None of this was run on the machine this repository was written on: it has no
-Rust toolchain and no Android NDK. The commands are the ones the upstream
-project documents, with the r8q paths filled in.
+There are two builds here. The one this repository ships is the **OrangeFox-base
+build**, which runs on Python alone and was run here. The Rust/Skyward build
+below is the path for a from-source recovery; it has not been run on this
+machine, which has no Rust toolchain and no Android NDK.
 
-## What you need
+## The OrangeFox-base build
+
+```sh
+python tools/aether_skin.py --base work/orangefox/rd/twres --out theme/aether/twres
+python tools/aether_theme.py check --theme theme/aether/twres --base work/orangefox/rd/twres
+python tools/aether_build.py \
+  --base OrangeFox-R12.0-Unofficial-r8q.img.tar \
+  --theme theme/aether/twres \
+  --overlay devices/overlay \
+  --out dist/aether-r8q
+```
+
+`--overlay` defaults to `devices/overlay`, so it can be left out. The overlay
+replaces ramdisk files besides the theme; today it carries
+`system/etc/twrp.flags`, which adds the `flashimg=1` flags on `/boot` and
+`/recovery` that the two public TWRP trees have and the base omits. The theme
+contributes 84 replaced files, the overlay one, and the image comes out at
+82,694,144 bytes. It is not signed; see `docs/status.md`.
+
+## What you need for the Rust build
 
 - Rust 1.100.0 with the `aarch64-linux-android` target — what
   `rust-toolchain.toml` pins;
@@ -106,3 +126,22 @@ cargo run --release -p skyward-preview -- target/preview --lang en
 
 `--lang id` draws it in Indonesian, which is one of the fifteen locales the
 upstream project ships.
+
+## Building from the public TWRP trees
+
+If you want a TWRP image built from source rather than the OrangeFox base, the
+two trees in `docs/device-trees.md` are the starting point:
+
+```sh
+git clone https://github.com/ata-kaner/android_device_samsung_r8q-twrp.git \
+  device/samsung/r8q
+export ALLOW_MISSING_DEPENDENCIES=true
+. build/envsetup.sh
+lunch twrp_r8q-eng
+make recoveryimage
+```
+
+bm0x's tree uses the same product name. Do **not** copy either tree's
+`prebuilt/Image.gz`, dtb or dtbo into the OrangeFox-base build: they are
+different builds from the sections that are known to boot here. The trees are
+configuration evidence and a from-source reference, not a drop-in kernel.

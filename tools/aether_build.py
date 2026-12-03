@@ -27,6 +27,7 @@ import ramdisk
 import samsung_bootimg
 
 SAMSUNG = samsung_bootimg.SAMSUNG
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def take_image(tar: Path, work: Path) -> Path:
@@ -48,6 +49,11 @@ def theme_files(theme: Path) -> dict[str, Path]:
     return {f"twres/{p.relative_to(theme).as_posix()}": p for p in theme.rglob("*") if p.is_file()}
 
 
+def overlay_files(overlay: Path) -> dict[str, Path]:
+    """A ramdisk overlay keyed by the path each file already carries."""
+    return {p.relative_to(overlay).as_posix(): p for p in overlay.rglob("*") if p.is_file()}
+
+
 def apply(entries: list[ramdisk.Entry], files: dict[str, Path]) -> tuple[int, int]:
     """Put the theme's files into the archive, in place where they already are."""
     by_name = {e.name: e for e in entries}
@@ -67,14 +73,14 @@ def apply(entries: list[ramdisk.Entry], files: dict[str, Path]) -> tuple[int, in
         return made
 
     def ensure_parents(name: str) -> None:
-        """Give every ancestor of `name` below twres/ an entry if it has none.
+        """Give every ancestor of `name` an entry if it has none.
 
         Unpacking an initramfs creates a file only where its directory already
-        exists, so a theme directory the base image does not have needs one of
-        its own. `twres` is in the base and is never touched.
+        exists, so a directory the base image does not have needs one of its
+        own. Existing directories are never touched.
         """
         parts = name.split("/")[:-1]
-        for depth in range(2, len(parts) + 1):
+        for depth in range(1, len(parts) + 1):
             directory = "/".join(parts[:depth])
             if directory not in by_name:
                 entry(directory, b"", 0o040755, 2)
@@ -97,6 +103,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True, type=Path, help="OrangeFox .img.tar, or a recovery.img")
     ap.add_argument("--theme", required=True, type=Path, help="the Aether twres tree")
+    ap.add_argument("--overlay", type=Path, default=ROOT / "devices" / "overlay",
+                    help="ramdisk files to replace besides the theme (default: devices/overlay)")
     ap.add_argument("--out", required=True, type=Path, help="output path, without extension")
     ap.add_argument("--work", type=Path, default=Path("work/build"))
     ap.add_argument("--with-avb", action="store_true",
@@ -116,6 +124,11 @@ def main() -> int:
     changed, added = apply(entries, files)
     print(f"theme: {len(files)} files, {changed} replaced, {added} added")
 
+    if args.overlay.is_dir():
+        over = overlay_files(args.overlay)
+        o_changed, o_added = apply(entries, over)
+        print(f"overlay: {len(over)} files, {o_changed} replaced, {o_added} added")
+
     raw_cpio = ramdisk.write(entries)
     new_ramdisk = gzip.compress(raw_cpio, 9, mtime=0)
     img.ramdisk = new_ramdisk
@@ -127,6 +140,7 @@ def main() -> int:
     if len(body) > partition:
         raise SystemExit(f"the image is {len(body) - partition} bytes larger than the partition")
 
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.with_avb:
         _, vbmeta, _ = img.footer()
         old = img.raw[vbmeta:]
@@ -142,7 +156,6 @@ def main() -> int:
               f"--partition_size {partition} --key testkey_rsa4096.pem "
               f"--algorithm SHA256_RSA4096 --rollback_index 1")
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
     out_img = args.out.with_suffix(".img")
     out_img.write_bytes(out_bytes)
     digest = hashlib.sha256(out_bytes).hexdigest()

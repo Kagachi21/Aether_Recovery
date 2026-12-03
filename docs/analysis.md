@@ -77,6 +77,13 @@ and it settles the questions the image alone cannot:
   which makes `/dev/hbtp_input` and a `/dev/hbtp_vm` virtual mouse that a
   recovery has to ignore or every touch arrives twice.
 
+Two more public trees, ata-kaner's and bm0x's, corroborate the header, AVB key,
+super group, brightness path and the `hbtp_vm` blacklist, and add the facts the
+AERA tree does not carry: `TW_HAS_DOWNLOAD_MODE := true`, `flashimg=1` on boot
+and recovery, and the CS40L25A haptics firmware. `docs/device-trees.md` compares
+them and records which values this port uses. Their prebuilt kernels and dtbs
+are different builds and are not used here.
+
 ## What this means for a Rust recovery
 
 `kirklin/skyward` is a real recovery written in Rust, and its packer is built
