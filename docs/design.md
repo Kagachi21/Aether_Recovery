@@ -115,17 +115,21 @@ of `#413327` alone, all of them a tint.
 
 | Design token | Where it becomes real |
 | --- | --- |
-| `aether` `#7C5CFF` | `twres/themes/accent.xml` — nine SVG tints and the `accent` variable; `twres/themes/styles/Aether.xml` |
-| `bg` `#0B0E14` | the page fill, from `styles/Aether.xml`'s `%background%` family |
-| `surface` / `surface-raised` | `styles/Aether.xml` card and sheet fills |
-| `text` / `text-dim` | `styles/Aether.xml` — replacing the cream theme's `#413327` and `#3c3125` |
+| `aether` `#7C5CFF` | `twres/themes/accent.xml` — nine SVG tints and the `accent` variable; the `styles/` palette files |
+| `bg` `#0B0E14` | the page fill, from `styles/Dark.xml`'s `%background%` family |
+| `surface` / `surface-raised` | `styles/Dark.xml` card and sheet fills |
+| `text` / `text-dim` | `styles/Dark.xml` — replacing the cream theme's `#413327` and `#3c3125` |
 | `danger` / `success` | kept from the base's red and green, only lifted for contrast |
 | low-battery warning | `#ffa244` in the base's PNGs and tints → `#FF5D6C` |
 | MiSans | already in the image; `twres/themes/font.xml` names it |
 | hold-to-confirm | the base has no such control; it is the first thing the Rust UI adds |
 
-`styles/Aether.xml` is derived from the base's `Dark.xml`, which already points
+The `styles/` files are derived from the base's `Dark.xml`, which already points
 at the `Default/` asset set — so the dark surfaces exist and only the palette
-moves. Nothing is redrawn by hand: `tools/aether_skin.py` applies the colour map
-and `tools/aether_theme.py check` refuses a theme whose references do not
-resolve or whose text does not clear 4.5:1.
+moves. Every name the customiser can set (`Black`, `Cream`, `Dark`, `Gray`,
+`Light`) is written to that one palette, and `themes/style.xml` names `Dark`,
+the file it is a copy of. No `styles/Aether.xml` is created: a style name that
+resolves to nothing is worse than reusing a name the base already ships.
+Nothing is redrawn by hand: `tools/aether_skin.py` applies the colour map and
+`tools/aether_theme.py check` refuses a theme whose references do not resolve or
+whose text does not clear 4.5:1.

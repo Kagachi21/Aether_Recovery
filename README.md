@@ -70,7 +70,7 @@ files, of which the ones carrying a role are mapped:
 
 | OrangeFox | Aether | Role |
 | --- | --- | --- |
-| `#ed6f02` | `#7C5CFF` | accent — 23 uses, every one a tint |
+| `#ed6f02` | `#7C5CFF` | accent — 23 uses: 12 `tint` attributes, 11 in the customiser's accent variables and comparisons |
 | `#413327` `#ffe2bd` | `#E8ECF5` | primary text |
 | `#3c3125` | `#9AA6BF` | secondary text |
 | `#f9f1e7` | `#0B0E14` | the page |
@@ -82,9 +82,9 @@ Raster assets are left alone unless they actually hold a brand colour: 67 of 144
 PNGs moved hue into the violet band, with their dimensions and alpha channel
 untouched. The band reaches from the splash's 9° bottom band to the icons' 47°
 antialiased edge; low-battery PNGs go to 354° instead, and the two author
-portraits are copied byte-for-byte. Cream keyboard caps stay cream — OrangeFox's
-own dark theme draws them that way, and turning them black would make the
-keyboard vanish.
+portraits are copied byte-for-byte. SVG assets are copied unchanged, because the
+skin rewrites only PNG and XML; the cream keyboard caps are among them, but the
+keyboard the theme actually draws uses the `_dark` variants.
 
 The gate refuses a theme whose XML does not parse, whose asset references do not
 resolve, which still carries an OrangeFox accent or the old warning amber, or

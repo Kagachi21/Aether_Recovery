@@ -92,8 +92,10 @@ ARTWORK = "images/Default/About/"
 
 # Every brand style the customiser can name. Aether is one look, so each of
 # them resolves to it: OrangeFox's other five palettes point at artwork drawn
-# for a cream background, which a dark theme cannot use.
-STYLES = ("Aether", "Black", "Cream", "Dark", "Gray", "Light")
+# for a cream background, which a dark theme cannot use. Only the names the
+# base already ships are written, because a name the customiser can set has to
+# resolve to a file that exists, and a new one would add a file to the ramdisk.
+STYLES = ("Black", "Cream", "Dark", "Gray", "Light")
 
 
 def recolour_xml(data: bytes) -> tuple[bytes, int]:
@@ -239,12 +241,13 @@ def skin(base: Path, out: Path) -> dict[str, int]:
     }))
 
     # The one palette, taken from the only palette in the base that is already
-    # dark, under every name the customiser knows. style.xml is the copy the
-    # recovery loads at boot.
+    # dark, under every name the customiser can set. style.xml is the copy the
+    # recovery loads at boot; it names the palette it holds.
     palette = (out / "themes" / "styles" / "Dark.xml").read_bytes()
     for style in STYLES:
-        target = out / "themes" / ("style.xml" if style == "Aether" else f"styles/{style}.xml")
-        target.write_bytes(set_variables(palette, {"theme_style": style}))
+        (out / "themes" / "styles" / f"{style}.xml").write_bytes(
+            set_variables(palette, {"theme_style": style}))
+    (out / "themes" / "style.xml").write_bytes(set_variables(palette, {"theme_style": "Dark"}))
     return stats
 
 

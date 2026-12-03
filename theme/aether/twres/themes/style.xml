@@ -277,7 +277,7 @@
 
 		<variable name="linecolor" value="#9AA6BF44"/>
 		<variable name="darktransparent" value="#000000BB"/>
-		<variable name="theme_style" value="Aether"/>
+		<variable name="theme_style" value="Dark"/>
 		<variable name="theme_style_act" value="Default"/>
 		<variable name="groupitems_clr" value="#1C2233"/>
 		<variable name="actbar_color" value="%text%"/>

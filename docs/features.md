@@ -13,18 +13,18 @@ does not exist yet and this port does not pretend otherwise.
 | Install a zip | `system/bin/recovery`, `twres/pages/install.xml` | skyward — four package kinds from three places, with `7za`, `zstd`, `unzip -p` for scripts |
 | Install an image | `twrp.flags` `flashimg=1` on every `*_image` entry | skyward — an image is routed by what it holds, sparse expanded as written |
 | ADB sideload | `twres/pages/install.xml`, `init.recovery.usb.rc` | skyward — `adb` is a root shell with no authorization prompt |
-| MTP | `libtwrpmtp-ffs.so` | skyward — `skyward-mtp` over FunctionFS, rc added by the packer |
+| MTP | `system/lib64/libtwrpmtp-ffs.so` | skyward — `skyward-mtp` over FunctionFS, rc added by the packer |
 | Fastboot | `ro.twrp.fastbootd` in the recovery binary | skyward |
 | Decrypt /data | `system/bin/prepdecrypt.sh`, `qseecomd`, `keymaster@4.0`, `gatekeeper` | skyward — reads the installed system's own init scripts for those programs |
 | Backup / restore | `twres/pages/backup.xml`, `restore.xml` | skyward — plus IMEI from the partitions `r8q.toml` names |
 | Wipe | `twres/pages/wipe.xml` | skyward, with `/data/log`, `/data/anr`, `/data/tombstones`, `/data/system/dropbox` from `r8q.toml` |
-| Format /data | `OF_Dynamic/dynamic-partition-functions.sh` | skyward |
+| Format /data | `FFiles/OF_Dynamic/dynamic-partition-functions.sh` | skyward |
 | Mount / unmount | `twres/pages/mount.xml` | skyward |
 | File manager | `twres/pages/files.xml`, `rmmanager.xml` | skyward |
 | Terminal | `sbin/bash`, `sbin/nano` | skyward |
-| Reboot to system / recovery / bootloader / EDL | `twres/pages/reboot.xml` | skyward — EDL is there; **Download mode (Odin) is a gap**, and r8q needs it |
+| Reboot to system / recovery / bootloader / EDL | `twres/pages/reboot.xml` | skyward — EDL is there; **Download mode is a gap in Skyward**, but the base has it (see below) |
 | Logs | `sbin/printlog`, `prune_historic_logs.sh` | skyward |
-| Screen brightness | `twrp.flags`, `panel0-backlight` | skyward, `r8q.toml` gives the panel path |
+| Screen brightness | `panel0-backlight` in `system/bin/recovery` | skyward, `r8q.toml` gives the panel path |
 | Vibration | `timed_output/vibrator` in `vendor/ueventd.rc` | **gap** — Skyward drives resonance-frequency motors, r8q's is `timed_output` with `num_waves` |
 
 ## OrangeFox extras
@@ -39,7 +39,7 @@ does not exist yet and this port does not pretend otherwise.
 | Settings backup | `FFiles/OF_backup_settings` | skyward — settings live on `/data`, so a data backup takes them |
 | System-as-root mount | `FFiles/Tools/system_sar_mount` | skyward — logical partitions are mounted from `super` |
 | Theme engine | `twres/`, `OF_DelThemes`, `clearthemes` | **replaced** — Aether's own UI, see `docs/design.md` |
-| Language packs | `twres/languages` | skyward — 15 locales, Bahasa Indonesia among them |
+| Language packs | `twres/languages` | skyward — 15 locales upstream; the base itself carries 32 language files |
 | Date fix | `sbin/fix_date`, `setdate` | skyward |
 | CPU governor | `sbin/setgovernor` | skyward — a `[[service]]` runs the phone's own post-boot script |
 | Media RW | `sbin/set_media_rw` | skyward — `/data/media` is mounted as the system does |
@@ -52,8 +52,8 @@ does not exist yet and this port does not pretend otherwise.
 | `SEANDROIDENFORCE` before the vbmeta | same |
 | Recovery dtbo at its absolute offset | same — it moves when the ramdisk grows |
 | Odin `.tar.md5` output | `docs/build.md` |
-| Download mode reboot | gap |
-| `keydata` / `keyrefuge` wipe entries | gap — the partitions are known, the UI has no page for them |
+| Download mode reboot | in the base — `twres/pages/reboot.xml` has the button behind `tw_download_mode`, and `system/bin/recovery` carries that flag; not tried on hardware |
+| `keydata` / `keyrefuge` wipe entries | in the base — both are `wipeingui` in `system/etc/twrp.flags`, and `wipe.xml` draws `listtype="wipe"`, so the list is built from those flags; not tried on hardware |
 | WLAN in recovery | gap — the vendor partition's firmware paths are not known here |
 
 The gaps are listed rather than filled with a guess: a recovery that boots and
