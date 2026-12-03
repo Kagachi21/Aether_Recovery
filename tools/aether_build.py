@@ -53,14 +53,38 @@ def apply(entries: list[ramdisk.Entry], files: dict[str, Path]) -> tuple[int, in
     by_name = {e.name: e for e in entries}
     changed = added = 0
     next_ino = max(e.ino for e in entries) + 1
+
+    def entry(name: str, data: bytes, mode: int, nlink: int) -> ramdisk.Entry:
+        """A fresh entry, numbered after everything already in the archive."""
+        nonlocal next_ino
+        made = ramdisk.Entry(name, data, ino=next_ino, mode=mode, uid=0, gid=0,
+                             nlink=nlink, mtime=0, size=len(data),
+                             namesize=len(name.encode()) + 1, devmajor=0, devminor=0,
+                             rdevmajor=0, rdevminor=0, check=0)
+        entries.append(made)
+        by_name[name] = made
+        next_ino += 1
+        return made
+
+    def ensure_parents(name: str) -> None:
+        """Give every ancestor of `name` below twres/ an entry if it has none.
+
+        Unpacking an initramfs creates a file only where its directory already
+        exists, so a theme directory the base image does not have needs one of
+        its own. `twres` is in the base and is never touched.
+        """
+        parts = name.split("/")[:-1]
+        for depth in range(2, len(parts) + 1):
+            directory = "/".join(parts[:depth])
+            if directory not in by_name:
+                entry(directory, b"", 0o040755, 2)
+
     for name, path in sorted(files.items()):
         data = path.read_bytes()
         old = by_name.get(name)
         if old is None:
-            entries.append(ramdisk.Entry(name, data, ino=next_ino, mode=0o100644, uid=0, gid=0,
-                                         nlink=1, mtime=0, devmajor=0, devminor=0,
-                                         rdevmajor=0, rdevminor=0, check=0))
-            next_ino += 1
+            ensure_parents(name)
+            entry(name, data, 0o100644, 1)
             added += 1
         elif old.data != data:
             old.data = data
