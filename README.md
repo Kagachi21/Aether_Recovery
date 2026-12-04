@@ -45,6 +45,7 @@ recorded in `docs/device-trees.md`.
 | `devices/r8q.toml` | the device file for the Rust recovery |
 | `devices/overlay/` | ramdisk files replaced besides the theme — currently `twrp.flags`, so boot and recovery images can be flashed |
 | `patch/skyward-bootimg/src/v2.rs` | header v2 support for Skyward, which reads v3/v4 only |
+| `tools/rust-check/` | compiles that patch under rustc without needing an NDK or a linker |
 | `TASKS.md` | what is done, what is unverified, what is still missing |
 | `docs/` | analysis, port, feature parity, design, build, status, device trees |
 
@@ -65,6 +66,9 @@ python tools/samsung_bootimg.py verify work/orangefox/recovery.img
 python tools/ramdisk.py roundtrip work/orangefox/ramdisk.cpio
 python tools/avb/avbtool.py info_image --image dist/aether-r8q.img
 python -m unittest tools.test_aether -v
+
+# the Rust patch, with any Rust 1.100 toolchain (no linker or NDK needed)
+cd tools/rust-check && cargo check --all-targets
 ```
 
 The `.img`, `.img.tar` and `.tar.md5` outputs are build products and are ignored

@@ -1,8 +1,9 @@
 # Task board
 
-Legend: **done** = built and checked here · **unverified** = written but nothing
-could run it (no phone, no Rust toolchain) · **todo** = not started ·
-**blocked** = needs the phone or Samsung firmware.
+Legend: **done** = built and checked here · **checked** = compiled by rustc here,
+but its tests could not link or run · **unverified** = written but nothing could
+run it (no phone, no linker or NDK) · **todo** = not started · **blocked** =
+needs the phone or Samsung firmware.
 
 Everything marked *unverified* has the command that settles it written under it,
 so it can be finished at home without guessing.
@@ -26,13 +27,15 @@ so it can be finished at home without guessing.
 
 | | Task | Command that settles it |
 | --- | --- | --- |
-| unverified | Header v2 support, `patch/skyward-bootimg/src/v2.rs` | `cargo test -p skyward-bootimg` |
+| checked | Header v2 support, `patch/skyward-bootimg/src/v2.rs` — rustc 1.100.1 compiles the file and its test module without warnings; removed an unused `bail` import it found | `cd tools/rust-check && cargo check --all-targets` here; `cargo test -p skyward-bootimg` still needs a linker |
 | unverified | The packer change in `docs/port.md` | `cargo build -p skyward-pack` |
 | todo | Compile for the phone | `cargo ndk -t arm64-v8a --platform 30 build --release -p skyward` |
 | todo | Prove the packed image keeps kernel, dtbo and dtb identical to stock | unpack both, `cmp` |
 
-The three unit tests in `v2.rs` need no NDK and no phone — only `rustup`. That is
-the first thing to run at home.
+The type-check needs no NDK, no phone and no linker — `tools/rust-check` proves
+the patch compiles. Running its three unit tests does need a linker: on Windows
+`lld-link` ships with rustc but the Windows SDK libraries do not, so that is the
+first thing to do at home where the C++ build tools are installed.
 
 ## C. Device gaps
 

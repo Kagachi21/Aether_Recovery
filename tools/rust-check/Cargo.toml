@@ -1,0 +1,14 @@
+[package]
+name = "aether-v2-check"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Type-check only. There is no linker requirement: `cargo check` compiles the
+# patch and its tests to metadata without linking an executable.
+
+[dependencies]
+anyhow = { path = "anyhow-stub" }
+
+[lib]
+path = "src/lib.rs"

@@ -18,6 +18,7 @@
 | The low-battery warning is red in both the PNGs and the XML tints, and the splash is a single violet hue | the warning-tint, warning-hue and splash tests in `tools/test_aether.py` |
 | `devices/r8q.toml` is structurally valid for `skyward-config` | `tools/verify_config.py`, which mirrors the Rust's own checks |
 | Skyward's packer cannot build for this phone as it stands | upstream `BootImage::parse` refuses header v2, quoted in `docs/analysis.md`; upstream is not vendored here, so it was not re-run |
+| The Rust v2 patch compiles under rustc 1.100.1, including its test module, with no warnings | `cd tools/rust-check && cargo check --all-targets` — that crate includes the real `patch/skyward-bootimg/src/v2.rs` as a module. An unused `bail` import it exposed was removed |
 
 ## Not verified
 
@@ -26,7 +27,7 @@
 | The image boots | no phone. Nothing in a file can answer this |
 | A bootloader will accept this signature | `info_image` confirms the key's sha1 is `2597c218aae470a130f61162feaae70afd97f011`, the AOSP test key named by the AERA and both TWRP trees. That is a public key: it proves integrity, not Samsung authorship, and only a phone can say whether a given bootloader trusts it |
 | The Aether theme looks right on a 1080×2400 panel | the theme's coordinate space is 1080×1920 with a ±89 offset; only the phone shows how that lands |
-| The Rust in `patch/` compiles | no linker and no NDK on this machine, and WSL is blocked by policy. It mirrors tested Python and carries unit tests, and has not seen `rustc` |
+| The Rust in `patch/` runs its three unit tests, or cross-compiles for Android | type-checking is proven, but linking is not: `lld-link.exe` ships with rustc, while `kernel32.lib` and the rest of the Windows SDK do not. `cargo test` needs those, and the phone build needs the NDK |
 | Decryption works | needs the phone's keymaster and the installed system's own init scripts |
 | Touch, panel, brightness | `hbtp` and `panel0-backlight` are named from the device tree, not tried |
 

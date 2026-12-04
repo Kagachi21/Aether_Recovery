@@ -23,7 +23,7 @@
 //! Offsets and sizes in the header are little-endian. The AVB footer is not:
 //! AVB writes its own structures big-endian.
 
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{ensure, Context, Result};
 use std::fs;
 use std::path::Path;
 
