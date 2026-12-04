@@ -25,7 +25,7 @@ does not exist yet and this port does not pretend otherwise.
 | Reboot to system / recovery / bootloader / EDL | `twres/pages/reboot.xml` | skyward — EDL is there; **Download mode is a gap in Skyward**, but both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true` and the base has the page |
 | Logs | `sbin/printlog`, `prune_historic_logs.sh` | skyward |
 | Screen brightness | `panel0-backlight` in `system/bin/recovery` | skyward; both trees name `/sys/class/backlight/panel0-backlight/brightness`, max 486 |
-| Vibration | `timed_output/vibrator` in `vendor/ueventd.rc` | **gap** — bm0x ships the Cirrus CS40L25A firmware, a force-feedback motor; Skyward only drives a resonance frequency |
+| Vibration | `timed_output/vibrator` in `vendor/ueventd.rc` | the shipped image uses the base's timed-output `enable` node, not a Skyward gap; the same file names the Cirrus CS40L25A force-feedback nodes (`/sys/class/sec_vib_inputff/control/f0_stored` and friends), so a sysfs path is known, but Skyward's `[haptics] resonance` contract is not proven to accept them |
 
 ## OrangeFox extras
 

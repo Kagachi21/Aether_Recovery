@@ -381,3 +381,12 @@ class BaseClaims(unittest.TestCase):
 
     def test_the_recovery_binary_carries_the_download_flag(self):
         self.assertIn(b"tw_download_mode", (self.RD / "system/bin/recovery").read_bytes())
+
+    def test_the_base_names_the_vibrator_nodes(self):
+        rc = (self.RD / "vendor/ueventd.rc").read_text()
+        nodes = {tuple(parts[:2]) for parts in
+                 (line.split() for line in rc.splitlines() if line.startswith("/sys/class/"))}
+        for class_path, node in (("/sys/class/timed_output/vibrator", "enable"),
+                                 ("/sys/class/sec_vib_inputff/control", "f0_stored")):
+            with self.subTest(class_path=class_path, node=node):
+                self.assertIn((class_path, node), nodes)

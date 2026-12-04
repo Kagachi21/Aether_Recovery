@@ -91,10 +91,15 @@ logs = ["/data/log", "/data/anr", "/data/tombstones", "/data/system/dropbox"]
 #            /vendor/firmware/wlan are read off the phone.
 #
 # [haptics]  bm0x ships the Cirrus CS40L25A firmware (vendor/firmware/
-#            cs40l25a.wmfw and cs40l25a_exc.bin), so the motor is a
-#            force-feedback device rather than the resonance-frequency model
-#            Skyward drives. Neither tree names the sysfs node, so there is no
-#            file to put in this section yet.
+#            cs40l25a.wmfw and cs40l25a_exc.bin). The OrangeFox base's own
+#            vendor/ueventd.rc names the nodes: the standard timed output at
+#            /sys/class/timed_output/vibrator/enable, and force feedback at
+#            /sys/class/sec_vib_inputff/control/ with f0_stored, f0_measured,
+#            f0_offset, pwle and others. Skyward's [haptics] resonance expects
+#            tenths of a hertz, however, and nothing here says f0_stored uses
+#            that unit; strength and scale_samples are unknown too. The section
+#            stays out rather than guessing. The shipped OrangeFox image already
+#            vibrates through the timed-output node.
 #
 # [[service]] Decryption needs keymaster and gatekeeper, but Skyward reads the
 #            programs for those off the installed system's own init scripts,

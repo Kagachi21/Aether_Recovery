@@ -42,7 +42,7 @@ not have.
 | Dynamic partitions | `qti_dynamic_partitions`, 10,288,627,712 B of a 10,292,822,016 B super | `samsung_dynamic_partitions`, 8,179,421,184 B | the qti group matches the OrangeFox base and `docs/analysis.md` |
 | AVB | recovery signed with `testkey_rsa4096.pem`, SHA256_RSA4096, rollback 1 | same | the base's signature is the one this port cannot reproduce |
 | Decryption | `TW_INCLUDE_CRYPTO := true`, keymaster 4.0 and gatekeeper 1.0 in `recovery/root` | crypto off | the base already carries `qseecomd`, `sec_nvm`, `spdaemon` and the same HALs |
-| Haptics | vibrator HALs declared in the vendor manifest | ships `vendor/firmware/cs40l25a.wmfw` and `cs40l25a_exc.bin` | the motor is a Cirrus CS40L25A, not a resonance-frequency device; still a Skyward gap |
+| Haptics | vibrator HALs declared in the vendor manifest; `vendor/ueventd.rc` names `/sys/class/timed_output/vibrator` and `/sys/class/sec_vib_inputff/control` | ships `vendor/firmware/cs40l25a.wmfw` and `cs40l25a_exc.bin` | the motor is a Cirrus CS40L25A; the base names both the timed-output `enable` node and force-feedback nodes such as `f0_stored`. Pinned by `BaseClaims.test_the_base_names_the_vibrator_nodes`. Whether Skyward's `[haptics] resonance` (tenths of a hertz) matches `f0_stored` is still unproven |
 
 The two trees disagree on the dynamic-partition group and on crypto. ata-kaner
 is newer, matches the base's header v2 and AVB settings, and keeps decryption
@@ -55,9 +55,14 @@ ata-kaner does not: the CS40L25A firmware files.
   modules or a supplicant service. The driver is in the kernel and the vendor
   partition owns the firmware; a recovery WLAN path would have to be read off
   the phone's `/vendor`. The gap in `TASKS.md` stands.
-- **CS40L25A control.** The firmware is present, but neither tree names the
-  sysfs node or the force-feedback interface Skyward would drive. The vibration
-  gap stands until that is read from the phone.
+- **CS40L25A control for Skyward.** The OrangeFox base's own `vendor/ueventd.rc`
+  names the nodes: `/sys/class/timed_output/vibrator/enable` and the force-
+  feedback control at `/sys/class/sec_vib_inputff/control/` with `f0_stored`,
+  `f0_measured`, `f0_offset`, `pwle` and others. So the path is no longer a gap.
+  What is still unknown is whether `f0_stored` reports tenths of a hertz as
+  Skyward's `[haptics] resonance` expects, what `strength` values a CS40L25A
+  needs, and whether `scale_samples` applies. Those need the driver or the phone;
+  `devices/r8q.toml` leaves the section out rather than guesses.
 - **Whether any of it works on hardware.** These are build-time declarations.
   Only the phone settles boot, panel, touch, brightness and decryption.
 

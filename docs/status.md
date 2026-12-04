@@ -16,6 +16,7 @@
 | `/boot` and `/recovery` carry `flashimg=1` in the built ramdisk, so the Install Image page can write them | `devices/overlay/system/etc/twrp.flags`, pinned by `Build.test_the_overlay_enables_boot_and_recovery_image_flashing` |
 | Only PNGs that actually hold a brand colour were recoloured — 67 of 144, dimensions and alpha untouched; the 9–47° band → 258°, low battery → 354°, author artwork byte-identical | `python -m unittest tools.test_aether` plus a pixel-level comparison against the base |
 | The low-battery warning is red in both the PNGs and the XML tints, and the splash is a single violet hue | the warning-tint, warning-hue and splash tests in `tools/test_aether.py` |
+| The base names the vibration nodes: `/sys/class/timed_output/vibrator/enable` and the CS40L25A force-feedback control at `/sys/class/sec_vib_inputff/control/` including `f0_stored` | `vendor/ueventd.rc` in the base ramdisk, pinned by `BaseClaims.test_the_base_names_the_vibrator_nodes` |
 | `devices/r8q.toml` is structurally valid for `skyward-config` | `tools/verify_config.py`, which mirrors the Rust's own checks |
 | Skyward's packer cannot build for this phone as it stands | upstream `BootImage::parse` refuses header v2, quoted in `docs/analysis.md`; upstream is not vendored here, so it was not re-run |
 | The Rust v2 patch compiles under rustc 1.100.1, including its test module, with no warnings | `cd tools/rust-check && cargo check --all-targets` — that crate includes the real `patch/skyward-bootimg/src/v2.rs` as a module. An unused `bail` import it exposed was removed |

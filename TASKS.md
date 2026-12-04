@@ -20,7 +20,7 @@ so it can be finished at home without guessing.
 | done | The theme as one archive, 405 entries, all under `twres/`, no path escapes | `dist/aether-theme-r8q.zip` |
 | done | Bake the theme and the device overlay into the image: 84 theme files and `twrp.flags` replaced, image exactly 82,694,144 bytes, kernel/dtbo/dtb byte-identical to the base | `dist/aether-r8q.img` |
 | done | Sign the new ramdisk with the vendored `avbtool` and AOSP test key: SHA256_RSA4096, rollback 0, fixed salt; `verify_image` passes on the shipped image | `tools/avb/`, `python tools/avb/avbtool.py info_image --image dist/aether-r8q.img` |
-| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, base claims, overlay, build, AVB signature and config — 27 tests | `python -m unittest tools.test_aether -v` |
+| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, base claims, overlay, build, AVB signature and config — 28 tests | `python -m unittest tools.test_aether -v` |
 | blocked | Flash it and look at it | needs the phone |
 
 ## B. The Rust path
@@ -46,7 +46,8 @@ Each needs something read off the phone that is not in the recovery partition.
 | unverified | Reboot to Download mode (Odin) | both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true`, the page button and the binary flag are there; needs the phone |
 | unverified | Wipe `keydata` / `keyrefuge` | both are `wipeingui` in `twrp.flags`, so the base's wipe list shows them; needs the phone |
 | todo | WLAN in recovery | neither TWRP tree configures it; `/vendor/etc/wifi` and `/vendor/firmware/wlan` still have to be read off the phone |
-| todo | Vibration | bm0x ships the Cirrus CS40L25A firmware, a force-feedback motor; Skyward's schema only drives a resonance frequency, and no sysfs node is named |
+| done | The shipped image's vibration path and the CS40L25A sysfs nodes | the base's `vendor/ueventd.rc` names `/sys/class/timed_output/vibrator/enable` and `/sys/class/sec_vib_inputff/control/f0_stored`, pinned by `BaseClaims.test_the_base_names_the_vibrator_nodes` |
+| todo | Vibration in the Rust port | Skyward needs `[haptics] resonance` in tenths of a hertz; whether `f0_stored` uses that unit, plus `strength` and `scale_samples`, needs the driver or the phone |
 | todo | Hold-to-confirm for destructive actions | the base has no such control; the theme cannot add one, the Rust UI can |
 | todo | Flashable theme zip | the archive has no `META-INF`, and this build reads no theme from `/sdcard`; the theme goes into the image instead |
 
