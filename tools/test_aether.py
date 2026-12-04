@@ -20,6 +20,7 @@ from PIL import Image, ImageChops
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+import aether_build
 import aether_skin
 import aether_theme
 import ramdisk
@@ -261,6 +262,32 @@ class Build(unittest.TestCase):
 
     def test_image_fills_the_recovery_partition_exactly(self):
         self.assertEqual(self.image.stat().st_size, PARTITION)
+
+    def test_the_built_image_has_a_verifying_avb_footer(self):
+        self.assertEqual(aether_build.footer_fields(self.built.raw),
+                         (59265040, 59269120, 2112))
+        with tempfile.TemporaryDirectory() as tmp:
+            # avbtool resolves the hash descriptor's partition name against
+            # <name>.bin, so the copy has to carry that name.
+            named = Path(tmp) / "recovery.bin"
+            named.write_bytes(self.image.read_bytes())
+            checked = subprocess.run(
+                [sys.executable, str(aether_build.AVBTOOL), "verify_image",
+                 "--image", named.name], cwd=tmp, capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertIn("Successfully verified", checked.stdout)
+
+    def test_the_signature_matches_the_keys_the_base_and_trees_use(self):
+        info = subprocess.run(
+            [sys.executable, str(aether_build.AVBTOOL), "info_image",
+             "--image", str(self.image)], capture_output=True, text=True)
+        self.assertEqual(info.returncode, 0, info.stdout + info.stderr)
+        for line in ("Public key (sha1):        2597c218aae470a130f61162feaae70afd97f011",
+                     "Algorithm:                SHA256_RSA4096",
+                     "Partition Name:        recovery",
+                     f"Salt:                  {aether_build.AVB_SALT}"):
+            with self.subTest(line=line):
+                self.assertIn(line, info.stdout)
 
     def test_kernel_dtbo_and_dtb_are_the_base_images(self):
         self.assertEqual(self.built.kernel, self.base.kernel)

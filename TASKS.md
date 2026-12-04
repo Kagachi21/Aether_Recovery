@@ -18,7 +18,8 @@ so it can be finished at home without guessing.
 | done | Theme gate: 76 XML parse, no OrangeFox accent or warning amber left, 1,347 asset references resolve, contrast 16.3:1 and 7.9:1 | `python tools/aether_theme.py check` |
 | done | The theme as one archive, 405 entries, all under `twres/`, no path escapes | `dist/aether-theme-r8q.zip` |
 | done | Bake the theme and the device overlay into the image: 84 theme files and `twrp.flags` replaced, image exactly 82,694,144 bytes, kernel/dtbo/dtb byte-identical to the base | `dist/aether-r8q.img` |
-| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, base claims, overlay, build and config — 25 tests | `python -m unittest tools.test_aether -v` |
+| done | Sign the new ramdisk with the vendored `avbtool` and AOSP test key: SHA256_RSA4096, rollback 0, fixed salt; `verify_image` passes on the shipped image | `tools/avb/`, `python tools/avb/avbtool.py info_image --image dist/aether-r8q.img` |
+| done | End-to-end suite: image, cpio, theme gate, rasters, skin fixed point, base claims, overlay, build, AVB signature and config — 27 tests | `python -m unittest tools.test_aether -v` |
 | blocked | Flash it and look at it | needs the phone |
 
 ## B. The Rust path
@@ -75,6 +76,7 @@ Nothing here closes without hardware, and each is a prerequisite for the next.
 | `themes/style.xml` declared `theme_style="Aether"`, but no `styles/Aether.xml` exists | `tools/aether_skin.py` — `style.xml` names `Dark`, the palette file it copies; only the base's five style names are written |
 | `/boot` and `/recovery` could not be flashed as images; only `/dtbo` had `flashimg=1` | `devices/overlay/system/etc/twrp.flags` — both now match the TWRP trees |
 | A build whose output directory did not exist yet wrote the `.body` before creating the directory | `tools/aether_build.py` — the parent is made before the body is written |
+| `--with-avb` carried the base's vbmeta over, so its signature described the old ramdisk and was wrong by construction | `tools/aether_build.py` — replaced by real signing with vendored `avbtool`; `--no-sign` is now the explicit debug path |
 
 ## Known and deliberate, not bugs
 
@@ -82,5 +84,7 @@ Nothing here closes without hardware, and each is a prerequisite for the next.
   XML, in the base image as well as in Aether: TWRP's dialect allows attributes
   that begin with a digit (`<states 100="battery100" …>`). The gate reports them
   as set aside rather than pretending they parsed.
-- The built image has no AVB footer. The base's signature covers a ramdisk that
-  no longer exists, and re-signing needs Samsung's key. See `docs/status.md`.
+- The built image's AVB signature uses AOSP's public test key, not Samsung's.
+  It proves integrity and matches the base and both public TWRP trees, but a
+  bootloader keyed to Samsung's production key will not accept it. `--no-sign`
+  is available for debugging. See `docs/status.md`.

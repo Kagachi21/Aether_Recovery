@@ -7,19 +7,23 @@ time exactly as they were — and puts the image back together.
     python tools/aether_build.py --base OrangeFox-R12.0-Unofficial-r8q.img.tar \
         --theme theme/aether/twres --out dist/aether-r8q
 
-What it does not do is sign. The AVB footer in the base image describes the
-ramdisk that was there, and the moment the theme changes it that signature is
-wrong. An unlocked bootloader does not check it; one that does will refuse the
-image, and `avbtool add_hash_footer` is what fixes that. The script says so
-rather than writing a signature it cannot make.
+The ramdisk is not the one the base image was signed over, so the build signs
+the new one: `avbtool add_hash_footer` over the body, with the AOSP public test
+key that the OrangeFox base and both r8q TWRP trees use. That key is public, so
+the signature proves the image arrived intact, not that Samsung made it — a
+bootloader with a locked, Samsung-keyed chain of trust still refuses it.
+`--no-sign` writes the body padded to the partition instead, for debugging a
+boot that never reaches AVB.
 """
 
 import argparse
 import gzip
 import hashlib
 import io
+import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -28,6 +32,12 @@ import samsung_bootimg
 
 SAMSUNG = samsung_bootimg.SAMSUNG
 ROOT = Path(__file__).resolve().parents[1]
+
+AVB = ROOT / "tools" / "avb"
+AVBTOOL = AVB / "avbtool.py"
+AVB_KEY = AVB / "testkey_rsa4096.pem"
+# Fixed, so that signing the same body twice gives the same image.
+AVB_SALT = hashlib.sha256(b"aether-r8q recovery").hexdigest()
 
 
 def take_image(tar: Path, work: Path) -> Path:
@@ -99,6 +109,48 @@ def apply(entries: list[ramdisk.Entry], files: dict[str, Path]) -> tuple[int, in
     return changed, added
 
 
+def footer_fields(image: bytes) -> tuple[int, int, int]:
+    """The AVB footer's three numbers, read by the boot image reader."""
+    probe = samsung_bootimg.Image(image[:1660])
+    probe.raw = image
+    return probe.footer()
+
+
+def sign(body: bytes, partition: int, key: Path, rollback_index: int) -> bytes:
+    """Sign the body as a recovery partition and return the whole partition.
+
+    avbtool signs a file in place and resolves the partition name against that
+    file's own name, so the work happens in a directory of its own. A footer it
+    wrote is not a footer that verifies, so the result is checked separately
+    rather than trusted from the exit status of the command that made it.
+    """
+    for needed in (AVBTOOL, key):
+        if not needed.is_file():
+            raise SystemExit(f"{needed} is missing: cannot sign the image")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        signed = work / "recovery.bin"
+        signed.write_bytes(body)
+        made = subprocess.run(
+            [sys.executable, str(AVBTOOL), "add_hash_footer",
+             "--image", str(signed), "--partition_size", str(partition),
+             "--partition_name", "recovery", "--algorithm", "SHA256_RSA4096",
+             "--key", str(key), "--rollback_index", str(rollback_index),
+             "--salt", AVB_SALT],
+            capture_output=True, text=True)
+        if made.returncode != 0:
+            raise SystemExit(f"avbtool add_hash_footer failed:\n{made.stdout}{made.stderr}")
+        image = signed.read_bytes()
+        checked = subprocess.run(
+            [sys.executable, str(AVBTOOL), "verify_image", "--image", signed.name],
+            cwd=work, capture_output=True, text=True)
+        if checked.returncode != 0 or "Successfully verified" not in checked.stdout:
+            raise SystemExit(f"avbtool verify_image failed:\n{checked.stdout}{checked.stderr}")
+    if len(image) != partition:
+        raise SystemExit(f"the signed image is {len(image)} bytes, the partition {partition}")
+    return image
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True, type=Path, help="OrangeFox .img.tar, or a recovery.img")
@@ -107,8 +159,12 @@ def main() -> int:
                     help="ramdisk files to replace besides the theme (default: devices/overlay)")
     ap.add_argument("--out", required=True, type=Path, help="output path, without extension")
     ap.add_argument("--work", type=Path, default=Path("work/build"))
-    ap.add_argument("--with-avb", action="store_true",
-                    help="carry the base image's vbmeta over (its signature will be wrong)")
+    ap.add_argument("--no-sign", action="store_true",
+                    help="write the body padded to the partition, with no AVB footer")
+    ap.add_argument("--avb-key", type=Path, default=AVB_KEY,
+                    help="AVB signing key (default: AOSP's public testkey_rsa4096)")
+    ap.add_argument("--rollback-index", type=int, default=0,
+                    help="AVB rollback index to write (default: 0, as the base image has)")
     args = ap.parse_args()
 
     image_path = take_image(args.base, args.work)
@@ -141,20 +197,18 @@ def main() -> int:
         raise SystemExit(f"the image is {len(body) - partition} bytes larger than the partition")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    if args.with_avb:
-        _, vbmeta, _ = img.footer()
-        old = img.raw[vbmeta:]
-        out_bytes = (body + b"\0" * max(0, vbmeta - len(body)) + old).ljust(partition, b"\0")
-        print("warning: the vbmeta is the base image's, so its signature does not match")
-    else:
+    body_path = args.out.with_suffix(".body")
+    body_path.write_bytes(body)
+
+    if args.no_sign:
         out_bytes = body.ljust(partition, b"\0")
-        body_path = args.out.with_suffix(".body")
-        body_path.write_bytes(body)
-        print("no AVB metadata: the image ends after SEANDROIDENFORCE")
-        print("  an unlocked bootloader does not check it; to sign it, run on a machine with avbtool:")
-        print(f"    avbtool add_hash_footer --image {body_path.name} --partition_name recovery "
-              f"--partition_size {partition} --key testkey_rsa4096.pem "
-              f"--algorithm SHA256_RSA4096 --rollback_index 1")
+        print(f"unsigned: {body_path.name} padded to the partition, no AVB footer")
+    else:
+        out_bytes = sign(body, partition, args.avb_key, args.rollback_index)
+        original, vbmeta, vbmeta_size = footer_fields(out_bytes)
+        print(f"signed: footer says the body is {original}, "
+              f"vbmeta at {vbmeta} ({vbmeta_size} bytes), and it verifies")
+        print(f"  key {args.avb_key.name}: AOSP's public test key, not Samsung's")
 
     out_img = args.out.with_suffix(".img")
     out_img.write_bytes(out_bytes)

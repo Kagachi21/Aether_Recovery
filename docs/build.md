@@ -22,7 +22,26 @@ replaces ramdisk files besides the theme; today it carries
 `system/etc/twrp.flags`, which adds the `flashimg=1` flags on `/boot` and
 `/recovery` that the two public TWRP trees have and the base omits. The theme
 contributes 84 replaced files, the overlay one, and the image comes out at
-82,694,144 bytes. It is not signed; see `docs/status.md`.
+82,694,144 bytes.
+
+The build signs that image by default with `tools/avb/avbtool.py`, using the
+AOSP public test key from `tools/avb/testkey_rsa4096.pem` — the key the base
+and both TWRP trees use — and a fixed salt so a repeat build is identical. It
+runs `avbtool verify_image` on the result before writing it, then prints the
+footer's own account of the body. Check the shipped image again on its own:
+
+```sh
+python tools/avb/avbtool.py info_image --image dist/aether-r8q.img
+cp dist/aether-r8q.img /tmp/recovery.bin
+python tools/avb/avbtool.py verify_image --image /tmp/recovery.bin
+# recovery.bin because avbtool resolves the hash descriptor's partition name
+# (recovery) to <name>.bin
+```
+
+The signature is over the new ramdisk, not the base's, but the key is public and
+a locked, Samsung-keyed bootloader still refuses the image. `--no-sign` writes
+an unsigned, padded body for debugging; `--avb-key` and `--rollback-index`
+override the key and index if you have a different one. See `docs/status.md`.
 
 ## What you need for the Rust build
 

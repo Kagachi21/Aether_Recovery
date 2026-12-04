@@ -8,9 +8,10 @@ recovery being brought up alongside it.
 **SM-G781B/W/U/U1/N (5G)**. The 4G model sold as SM-G780F is Exynos 990 on the
 `r8s` board and is *not* this phone; nothing here applies to it.
 
-> **Read `docs/status.md` before flashing anything.** The image builds and
-> verifies, but it has never been booted on hardware, and it carries no AVB
-> signature. That is stated plainly rather than papered over.
+> **Read `docs/status.md` before flashing anything.** The image builds, is
+> AVB-signed with AOSP's public test key, and verifies — but it has never been
+> booted on hardware, and a locked bootloader will not accept that key. That is
+> stated plainly rather than papered over.
 
 ## Why the OrangeFox base
 
@@ -36,7 +37,8 @@ recorded in `docs/device-trees.md`.
 | `theme/aether/twres/` | the Aether theme: generated from the base, not hand-drawn |
 | `tools/aether_skin.py` | OrangeFox theme → Aether theme: colour map over XML, hue shift over PNG |
 | `tools/aether_theme.py` | the gate (`check`) and the theme as one archive (`build`) |
-| `tools/aether_build.py` | base tar → theme and device overlay in the ramdisk → image → Odin tar |
+| `tools/aether_build.py` | base tar → theme and device overlay in the ramdisk → signed image → Odin tar |
+| `tools/avb/` | vendored `avbtool.py` and the AOSP test key that signs the image |
 | `tools/samsung_bootimg.py` | header v2, read and written; unpack→repack is byte-identical |
 | `tools/ramdisk.py` | the cpio inside the ramdisk, read and written the same way |
 | `tools/verify_config.py` | `devices/r8q.toml` checked without a Rust build |
@@ -61,6 +63,7 @@ python tools/aether_build.py --base OrangeFox-R12.0-Unofficial-r8q.img.tar \
 # the proofs
 python tools/samsung_bootimg.py verify work/orangefox/recovery.img
 python tools/ramdisk.py roundtrip work/orangefox/ramdisk.cpio
+python tools/avb/avbtool.py info_image --image dist/aether-r8q.img
 python -m unittest tools.test_aether -v
 ```
 
@@ -105,11 +108,14 @@ built here: into the image.
 ## The one thing worth knowing
 
 The base image ends in an AVB footer that signs the ramdisk. Change the theme and
-that signature is wrong — there is no way around it without Samsung's key. An
-unlocked bootloader does not check it, which is how every custom recovery for
-this phone works; a locked one will refuse the image. `tools/aether_build.py`
-therefore writes the image **without** AVB metadata and prints the `avbtool`
-command that adds it properly, rather than emitting a signature it cannot make.
+that base signature is wrong, so the build signs the new ramdisk again with
+`avbtool` and the public AOSP test key the base and both r8q TWRP trees use —
+SHA256_RSA4096, rollback 0, a fixed salt, and a hash descriptor over the new
+body. `avbtool verify_image` passes on the result. An unlocked bootloader does
+not check the signature, which is how every custom recovery for this phone
+works; a locked one keyed to Samsung's production key will still refuse it. The
+key here proves integrity, not Samsung authorship. `--no-sign` writes an
+unsigned, padded body for debugging, and `--avb-key` allows a different key.
 
 ## Credits and licence
 
@@ -132,6 +138,10 @@ Sudah terbukti: image hasil build **persis 82.694.144 byte**, dan kernel, dtbo,
 serta dtb-nya **identik byte-per-byte** dengan base. Tema lolos gate: tidak ada
 aksen oranye tersisa, 1.347 referensi aset resolve, kontras 16,3:1.
 
-Belum: image belum pernah di-boot (tidak ada HP), dan **tanpa tanda tangan AVB** —
-bootloader unlocked tidak memeriksanya, yang terkunci akan menolak. Baca
-`TASKS.md` untuk daftar yang sudah dan belum.
+Sudah pula: image ditandatangani AVB dengan kunci test AOSP yang sama seperti
+base, dan `avbtool verify_image` lolos. Kuncinya publik, jadi tanda tangan itu
+hanya membuktikan isi tidak berubah, bukan bukti dari Samsung.
+
+Belum: image belum pernah di-boot (tidak ada HP). Bootloader unlocked tidak
+memeriksa tanda tangan ini; bootloader terkunci dengan kunci produksi Samsung
+tetap akan menolak. Baca `TASKS.md` untuk daftar yang sudah dan belum.
