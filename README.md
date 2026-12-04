@@ -24,11 +24,12 @@ The build proves it — the packed image's kernel, dtbo and dtb are byte-identic
 to the base image's, and the image is exactly 82,694,144 bytes, the partition's
 size.
 
-Two public TWRP device trees for r8q are used as configuration evidence, not as
-a kernel source: their prebuilt kernels, dtbs and dtbos are different builds
-from the sections that boot here. What they settle — Download mode, image
-flashing, brightness, the CS40L25A haptics firmware, the qti super group — is
-recorded in `docs/device-trees.md`.
+The AERA tree and two public TWRP device trees are used as configuration
+evidence, not as a kernel source: their prebuilt kernels, dtbs and dtbos are
+different builds from the sections that boot here. What they settle — Download
+mode, image flashing, brightness, the CS40L25A haptics firmware and sysfs
+nodes, the qti super group, and the QCA6390 WLAN bring-up — is recorded in
+`docs/device-trees.md`.
 
 ## What is here
 

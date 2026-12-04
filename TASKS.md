@@ -45,7 +45,8 @@ Each needs something read off the phone that is not in the recovery partition.
 | --- | --- | --- |
 | unverified | Reboot to Download mode (Odin) | both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true`, the page button and the binary flag are there; needs the phone |
 | unverified | Wipe `keydata` / `keyrefuge` | both are `wipeingui` in `twrp.flags`, so the base's wipe list shows them; needs the phone |
-| todo | WLAN in recovery | neither TWRP tree configures it; `/vendor/etc/wifi` and `/vendor/firmware/wlan` still have to be read off the phone |
+| done | Record the QCA6390 WLAN paths | the AERA tree's `wlan-start.sh` and init services give the firmware paths, writes, interface and library paths; `docs/device-trees.md` records them |
+| todo | WLAN in the Rust port | Skyward's `[wlan]` also needs `supplicant`, `service` and `probe`; AERA answers those with its own wrapper and backend, and the shipped OrangeFox image has no WLAN UI |
 | done | The shipped image's vibration path and the CS40L25A sysfs nodes | the base's `vendor/ueventd.rc` names `/sys/class/timed_output/vibrator/enable` and `/sys/class/sec_vib_inputff/control/f0_stored`, pinned by `BaseClaims.test_the_base_names_the_vibrator_nodes` |
 | todo | Vibration in the Rust port | Skyward needs `[haptics] resonance` in tenths of a hertz; whether `f0_stored` uses that unit, plus `strength` and `scale_samples`, needs the driver or the phone |
 | todo | Hold-to-confirm for destructive actions | the base has no such control; the theme cannot add one, the Rust UI can |

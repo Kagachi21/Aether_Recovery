@@ -84,11 +84,19 @@ logs = ["/data/log", "/data/anr", "/data/tombstones", "/data/system/dropbox"]
 #            `skyward-pack stock` cannot fetch one. Take recovery.img out of
 #            AP_*.tar.md5 with tools/ap_tar.py and pass it as --stock.
 #
-# [wlan]     The QCA6390 driver is built into the kernel, and its firmware,
-#            wpa_supplicant and configuration live in the vendor partition,
-#            which this port has no dump of. Neither public TWRP tree configures
-#            recovery WLAN either, so this stays a gap until /vendor/etc/wifi and
-#            /vendor/firmware/wlan are read off the phone.
+# [wlan]     The QCA6390 driver is built into the kernel, so `modules` is empty.
+#            The AERA tree (one of this port's sources) spells out the rest in
+#            recovery/root/system/bin/wlan-start.sh and init.recovery.qcom.rc:
+#            vendor mounted at /tmp/wlan-vendor, WCNSS_qcom_cfg.ini copied from
+#            /vendor/etc/wifi, wlan/qca_cld/WCNSS_qcom_cfg.ini where the loader
+#            asks for it, writes of ON to /dev/wlan and 1 to /dev/ipa and
+#            /sys/kernel/cnss/fs_ready, interface wlan0, and libraries under
+#            /tmp/libkt, /tmp/wlan-vendor/lib64, /system/lib64 and /system/lib.
+#            The section stays out because Skyward's own schema also needs
+#            `supplicant`, `service` and `probe`; AERA answers those with its
+#            own wrapper and backend, not with a value that is known to be
+#            right for a Skyward build. The shipped OrangeFox image has no
+#            supplicant or WLAN UI at all.
 #
 # [haptics]  bm0x ships the Cirrus CS40L25A firmware (vendor/firmware/
 #            cs40l25a.wmfw and cs40l25a_exc.bin). The OrangeFox base's own

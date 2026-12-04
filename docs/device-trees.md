@@ -51,10 +51,22 @@ ata-kaner does not: the CS40L25A firmware files.
 
 ## What the trees do not settle
 
-- **WLAN in recovery.** Neither tree carries `[wlan]`-style firmware paths,
-  modules or a supplicant service. The driver is in the kernel and the vendor
-  partition owns the firmware; a recovery WLAN path would have to be read off
-  the phone's `/vendor`. The gap in `TASKS.md` stands.
+- **WLAN in recovery.** The two TWRP trees do not configure it, but the AERA
+  tree does. Its `BoardConfig.mk` sets `AERA_ENABLE_WLAN := 1`;
+  `recovery/root/init.recovery.qcom.rc` declares `qrtr-ns`, `cnss-daemon`,
+  `macloader`, `wpa_supplicant` and `wlan-bootstrap`, started by
+  `sys.aera.wlan.up=1`. `recovery/root/system/bin/wlan-start.sh` is the whole
+  QCA6390 bring-up: mount vendor privately at `/tmp/wlan-vendor`, overlay
+  `/vendor/firmware_mnt/image` with the apnhlos images and
+  `$VENDOR/firmware/qca6390`, copy `WCNSS_qcom_cfg.ini` and write a minimal
+  `wpa_supplicant.conf` with `sae_pwe=2`, write `/dev/ipa=1` and
+  `/sys/kernel/cnss/fs_ready=1`, start the daemons, ask the resident driver to
+  load with `ON > /dev/wlan`, then wait for `wlan0`. The tree also carries WLAN
+  patches. So the firmware paths no longer have to be read off the phone.
+  Mapping the sequence onto Skyward's `[wlan]` is what is left: `modules` is
+  empty (monolithic kernel), the `writes`, `firmware`, `interface = "wlan0"`
+  and library paths are known, but `supplicant`, `service` and `probe` are
+  AERA-specific and still unsettled.
 - **CS40L25A control for Skyward.** The OrangeFox base's own `vendor/ueventd.rc`
   names the nodes: `/sys/class/timed_output/vibrator/enable` and the force-
   feedback control at `/sys/class/sec_vib_inputff/control/` with `f0_stored`,

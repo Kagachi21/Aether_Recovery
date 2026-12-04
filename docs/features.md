@@ -55,7 +55,7 @@ does not exist yet and this port does not pretend otherwise.
 | Download mode reboot | enabled — both TWRP trees set `TW_HAS_DOWNLOAD_MODE := true`; the base's page and binary flag follow; not tried on hardware |
 | `keydata` / `keyrefuge` wipe entries | enabled — both are `wipeingui` in `system/etc/twrp.flags`, and `wipe.xml` draws `listtype="wipe"`; not tried on hardware |
 | Boot / recovery image flashing | enabled by `devices/overlay/system/etc/twrp.flags`, which adds the `flashimg=1` flags both trees carry and the base omits |
-| WLAN in recovery | gap — neither TWRP tree configures it, and the vendor partition's firmware paths are not known here |
+| WLAN in recovery | the shipped OrangeFox base has no supplicant or WLAN UI; the AERA tree carries the full QCA6390 bring-up (`wlan-start.sh` plus init services), so the paths are known. Skyward's `[wlan]` still needs `supplicant`, `service` and `probe` settled |
 
 The gaps are listed rather than filled with a guess: a recovery that boots and
 then reboots into the wrong mode, or wipes a partition the phone needs to
